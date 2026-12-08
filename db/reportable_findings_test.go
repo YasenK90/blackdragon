@@ -31,7 +31,7 @@ func TestReportableFindings(t *testing.T) {
 	if _, err := d.Exec(`UPDATE findings SET reproduction='{"steps":[{"request":"x"}]}', status='confirmed', verification_status='verified' WHERE id=$1`, withRepro); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Exec(`UPDATE findings SET status='confirmed', verification_status='unverified' WHERE id=$1`, bare); err != nil {
+	if _, err := d.Exec(`UPDATE findings SET status='confirmed', verification_status='not_assessed' WHERE id=$1`, bare); err != nil {
 		t.Fatal(err)
 	}
 
@@ -46,6 +46,7 @@ func TestReportableFindings(t *testing.T) {
 	if r := byID[withRepro]; !r.HasReproduce || r.Provisional {
 		t.Errorf("withRepro: %+v, want reproduce and not provisional", r)
 	}
+	// confirmed + verification deferred (not_assessed) => provisional, no repro.
 	if r := byID[bare]; r.HasReproduce || !r.Provisional {
 		t.Errorf("bare: %+v, want no reproduce and provisional", r)
 	}

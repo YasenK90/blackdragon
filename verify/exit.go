@@ -35,11 +35,15 @@ func CheckReportable(findings []ReportableFinding) error {
 	return nil
 }
 
+// isConfirmed reports whether a finding's triage status counts as a confirmed
+// vulnerability. Only 'confirmed' blocks — and 'resolved'/'fixed' (which were
+// confirmed and then remediated) still owed reproduction at confirmation time, so
+// they are checked too. Pending / in_progress / risk_accepted / false_positive /
+// duplicate / ignored do NOT block: they are not confirmed findings.
 func isConfirmed(status string) bool {
 	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "false_positive", "false-positive", "duplicate", "ignored", "open":
-		return false
+	case "confirmed", "resolved", "fixed":
+		return true
 	}
-	// confirmed / exploited / anything else that names a real vuln blocks.
-	return true
+	return false
 }

@@ -27,9 +27,22 @@ func TestCheckReportableAllowsNonConfirmed(t *testing.T) {
 		{ID: 5, Status: "duplicate", HasReproduce: false},
 		{ID: 6, Status: "ignored", HasReproduce: false},
 		{ID: 7, Status: "open", HasReproduce: false},
+		// pending / in_progress / risk_accepted are the common states and are NOT
+		// confirmed: treating them as blocking would freeze nearly every report.
+		{ID: 10, Status: "pending", HasReproduce: false},
+		{ID: 11, Status: "in_progress", HasReproduce: false},
+		{ID: 12, Status: "risk_accepted", HasReproduce: false},
 	})
 	if err != nil {
 		t.Fatalf("non-confirmed findings must not block: %v", err)
+	}
+}
+
+func TestCheckReportableBlocksResolvedWithoutRepro(t *testing.T) {
+	// A resolved/fixed finding was confirmed first, so its reproduction is still owed.
+	err := CheckReportable([]ReportableFinding{{ID: 13, Status: "resolved", HasReproduce: false}})
+	if err == nil {
+		t.Fatal("a resolved finding lacking reproduction must block")
 	}
 }
 

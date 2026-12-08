@@ -27,7 +27,12 @@ WHERE f.task_id = $1 AND COALESCE(f.status,'') NOT IN ('deleted')`, taskID)
 			return nil, err
 		}
 		r.HasReproduce = hasRepro || r.VerificationStatus == "verified"
-		r.Provisional = r.VerificationStatus == "" || r.VerificationStatus == "unverified" || r.VerificationStatus == "not_assessed"
+		// "Provisional" means a finding claims to be confirmed but its verdict is
+		// still being decided. The default verification_status ('unverified') on a
+		// pending/in_progress finding is NOT provisional — those are simply not
+		// confirmed yet, and isConfirmed already excludes them. Only a status that
+		// reads confirmed while verification is explicitly deferred blocks here.
+		r.Provisional = r.Status == "confirmed" && r.VerificationStatus == "not_assessed"
 		out = append(out, r)
 	}
 	return out, rows.Err()
