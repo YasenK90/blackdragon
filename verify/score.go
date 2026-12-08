@@ -67,6 +67,9 @@ type Evidence struct {
 	// "success" (default), "fail", or "unknown". A fail/unknown outcome on a wire
 	// artifact zeroes the request_response and readback components.
 	DynamicOutcome string
+	// CapabilityGoal marks the finding as the proof of a capability goal, which the
+	// severity floor gates on (unrelated to scoring, but carried on the same input).
+	CapabilityGoal bool
 }
 
 // EvidenceScore is the computed result.
