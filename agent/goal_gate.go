@@ -196,12 +196,12 @@ func (t *ToolSet) proveGoalByCriteria(ctx context.Context, goal int64, criteria 
 		}
 		list = append(list, goalProof{Criterion: c, EvidenceID: evID, Severity: sev})
 	}
-	_ = t.ts.SetNodeState(goal, "met")
+	// Persist proofs first, then mark met: if the write fails the goal stays open
+	// rather than reading met with no recorded proof.
 	if err := t.ts.MergeGoalPayload(goal, map[string]any{"proofs": list}); err != nil {
-		// The state change already happened; surface the persistence failure rather
-		// than silently claiming proofs were stored.
-		return actool.Errorf(fmt.Sprintf("goal %d marked met but recording proofs failed: %v", goal, err)), nil
+		return actool.Errorf(fmt.Sprintf("prove_goal refused: recording proofs for goal %d failed (%v); the goal stays open.", goal, err)), nil
 	}
+	_ = t.ts.SetNodeState(goal, "met")
 	return t.finishGoalCompletion(goal)
 }
 
