@@ -1,6 +1,10 @@
 package verify
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Autumn-27/artex/review"
+)
 
 // Status qualification (Dark-Moon): three levels, and UNCONFIRMED caps severity at
 // low. This is the vocabulary deliverables use, so an unproven lead is never shown
@@ -37,5 +41,13 @@ func TestQualifyCapabilityGoalAtLowIsUnconfirmed(t *testing.T) {
 	// capability goal proven only at low severity cannot read confirmed/exploited.
 	if got := Qualify(f); got != Unconfirmed {
 		t.Fatalf("capability goal at low severity => Unconfirmed, got %v", got)
+	}
+}
+
+// The score floor lives in review (to avoid an import cycle) and in verify (as
+// BandKill). They must agree, or a finding could pass one floor and fail the other.
+func TestScoreFloorMatchesReviewFloor(t *testing.T) {
+	if review.ScoreFloor != BandKill {
+		t.Fatalf("review.ScoreFloor=%d != verify.BandKill=%d — the two floors drifted", review.ScoreFloor, BandKill)
 	}
 }
