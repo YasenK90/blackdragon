@@ -130,7 +130,16 @@ func BuildMarkdown(ctx context.Context, pg *db.DB, in *GenInput) (string, map[st
 
 // GenerateMarkdownFile 生成 MD 交付包 zip（report.md + assets/ 证据图），返回 zip 路径。
 // 纯 Go、无 python 依赖；图片以真实文件随附、相对引用，解压后在 Typora/VSCode 直接可读可编辑。
-func GenerateMarkdownFile(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID string) (string, error) {
+func GenerateMarkdownFile(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID string, gates ...func() error) (string, error) {
+	// Deliverable exit gate (Redcat): see GenerateDocx.
+	for _, gate := range gates {
+		if gate == nil {
+			continue
+		}
+		if err := gate(); err != nil {
+			return "", err
+		}
+	}
 	if err := os.MkdirAll(workDir, 0o755); err != nil {
 		return "", fmt.Errorf("创建报告目录失败: %w", err)
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/report"
+	"github.com/Autumn-27/artex/verify"
 )
 
 type reportJob struct {
@@ -91,10 +92,27 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 		}()
 		var outPath string
 		var err error
+		// Deliverable exit gate (Redcat): refuse to emit a report while any confirmed
+		// finding of this task is unproven or a provisional verdict remains.
+		gate := func() error {
+			tid, perr := strconv.ParseInt(taskID, 10, 64)
+			if perr != nil {
+				return nil // a non-numeric task id is handled by the builder; not a gate concern
+			}
+			rows, gerr := s.m.pg.ReportableFindings(tid)
+			if gerr != nil {
+				return fmt.Errorf("report blocked: cannot verify finding completeness: %w", gerr)
+			}
+			rf := make([]verify.ReportableFinding, 0, len(rows))
+			for _, r := range rows {
+				rf = append(rf, verify.ReportableFinding{ID: r.ID, Severity: r.Severity, Status: r.Status, HasReproduce: r.HasReproduce, Provisional: r.Provisional})
+			}
+			return verify.CheckReportable(rf)
+		}
 		if format == "md" || format == "markdown" {
-			outPath, err = report.GenerateMarkdownFile(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID)
+			outPath, err = report.GenerateMarkdownFile(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID, gate)
 		} else {
-			outPath, err = report.GenerateDocx(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID)
+			outPath, err = report.GenerateDocx(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID, gate)
 		}
 		s.reportMu.Lock()
 		if err != nil {

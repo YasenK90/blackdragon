@@ -27,7 +27,18 @@ var reportBuilderPy string
 
 // GenerateDocx builds the report and renders it to a .docx under workDir. Returns
 // the absolute path to the generated file. taskID is used only to name the file.
-func GenerateDocx(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID string) (string, error) {
+func GenerateDocx(ctx context.Context, pg *db.DB, in *GenInput, workDir, taskID string, gates ...func() error) (string, error) {
+	// Deliverable exit gate (Redcat): a pre-flight check may block generation while
+	// any confirmed finding is unproven or a provisional verdict remains. Run before
+	// any file is written.
+	for _, gate := range gates {
+		if gate == nil {
+			continue
+		}
+		if err := gate(); err != nil {
+			return "", err
+		}
+	}
 	py := findPython()
 	if py == "" {
 		return "", fmt.Errorf("未找到可用的 python3（报告 docx 渲染需要 python3 + python-docx）")
