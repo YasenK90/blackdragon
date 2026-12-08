@@ -51,14 +51,20 @@ type EvidenceRef struct {
 }
 
 // ReviewInput is everything a reviewer is allowed to see. It deliberately does
-// not carry the executor's verdict or a pre-computed score, so the reviewer
-// forms its own judgement.
+// not carry the executor's verdict, so the reviewer forms its own judgement.
 type ReviewInput struct {
 	FindingID int64
 	Severity  string // claimed severity (critical|high|medium|low)
 	Claim     string // the finding's one-line claim
 	Evidence  []EvidenceRef
+	// Score is the evidence-sufficiency score computed upstream (verify.Score).
+	// It is a floor: a low score forbids acceptance regardless of the reviewer.
+	Score int
 }
+
+// ScoreFloor mirrors verify.BandKill without importing verify (which imports
+// this package), so the two cannot form an import cycle.
+const ScoreFloor = 55
 
 // Reviewer re-judges a finding in a fresh context.
 type Reviewer interface {
