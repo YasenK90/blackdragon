@@ -1608,23 +1608,54 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 	return t.writeExpTool("prove_goal", "Call when you judge that a finding/fact proves a goal met: links the evidence node to the goal node and marks the goal met. Evidence must belong to this task (facts or findings from linked tasks cannot close this task's goals). A finding closes a goal ONLY when it has at least one server-verified bound traffic_ref whose host matches the finding's asset (recomputed from current bindings, so a later bind_finding_traffic counts); an unbound finding stays recorded and visible but cannot close a goal. Non-HTTP goals (TCP, DNS, cloud without packets) can close with an observed task-scoped tool_output fact tied to a recorded tool_result activity in this task, or an observed operator_input fact that quotes a human message in this task. Facts with missing, unverified, or legacy provenance fail closed. A finding whose triage status is false_positive, duplicate, or ignored is refused. Any other evidence is refused and the goal stays open.",
 		obj(map[string]any{
 			"goal_id":     idp("goal node id"),
-			"evidence_id": idp("id of the finding/fact node that proves it"),
+			"evidence_id": idp("id of the finding/fact node that proves it (omit when proving a goal that carries criteria — use proofs instead)"),
 			"reason":      str("why this evidence satisfies the goal"),
-		}, "goal_id", "evidence_id"),
+			"proofs": map[string]any{
+				"type":        "array",
+				"description": "when the goal carries criteria, one proof per criterion [{criterion: the criterion text, evidence_id: node id}]. Every criterion must be present and each proof must be a high/critical finding.",
+				"items": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"criterion":   str("the criterion text, verbatim"),
+						"evidence_id": idp("a high/critical finding node id proving this criterion"),
+					},
+					"required": []string{"criterion", "evidence_id"},
+				},
+			},
+		}, "goal_id"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				GoalID     json.RawMessage `json:"goal_id"`
 				EvidenceID json.RawMessage `json:"evidence_id"`
 				Reason     string          `json:"reason"`
+				Proofs     []struct {
+					Criterion  string          `json:"criterion"`
+					EvidenceID json.RawMessage `json:"evidence_id"`
+				} `json:"proofs"`
 			}
 			_ = json.Unmarshal(in, &a)
-			goal, ev := pid(a.GoalID), pid(a.EvidenceID)
-			if goal == 0 || ev == 0 {
-				return actool.Errorf("goal_id and evidence_id are required"), nil
+			goal := pid(a.GoalID)
+			if goal == 0 {
+				return actool.Errorf("goal_id is required"), nil
 			}
 			goalNode, err := t.ts.GetNode(goal)
 			if err != nil || goalNode == nil || goalNode.Kind != db.KindGoal {
 				return actool.Errorf("goal_id must be a goal node of this task (related-task goals are read-only)"), nil
+			}
+			// Per-criterion proofs (Pojun): a goal carrying criteria is proved one
+			// criterion at a time, each by its own high/critical finding. This path
+			// is self-contained — it returns without falling through to the
+			// single-evidence logic below.
+			if crit := goalCriteria(goalNode); len(crit) > 0 {
+				items := make([]proofItem, 0, len(a.Proofs))
+				for _, p := range a.Proofs {
+					items = append(items, proofItem{Criterion: p.Criterion, EvidenceID: p.EvidenceID})
+				}
+				return t.proveGoalByCriteria(ctx, goal, crit, items)
+			}
+			ev := pid(a.EvidenceID)
+			if ev == 0 {
+				return actool.Errorf("evidence_id is required (this goal has no criteria; to prove a goal with criteria, supply proofs instead)"), nil
 			}
 			// Task-local only: evidence from a linked/source task must never close this task's goal.
 			evidenceNode, err := t.ts.GetNode(ev)
@@ -1736,26 +1767,19 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 					return actool.Errorf(fmt.Sprintf("prove_goal refused: finding %d cannot close goal %d (%s). The finding remains recorded and visible; bind at least one verified traffic_ref matching the finding's asset via bind_finding_traffic, or for non-HTTP goals prove with a fact backed by a recorded operator message. Goal %d stays open.", ev, goal, check.Reason, goal)), nil
 				}
 			}
+			// Severity floor (Pojun): a goal that demands a real capability
+			// outcome (RCE, shell, root, domain admin, sensitive data) cannot be
+			// closed by a negative fact or a low/medium finding. This is additive
+			// to the provenance gate above — that proves the evidence is real,
+			// this proves it is strong enough.
+			if gateErr := capabilityEvidenceError(goalNode, evidenceNode); gateErr != "" {
+				return actool.Errorf(fmt.Sprintf("prove_goal refused: %s Goal %d stays open.", gateErr, goal)), nil
+			}
 			_ = t.ts.Link(ev, db.RelProves, goal)
 			_ = t.ts.SetNodeState(goal, "met")
 			// Each time a goal is marked met, check whether [all goals] of this task are
-			// met; if so, automatically judge the task complete (set GoalMet) — no need to
-			// rely on the model explicitly calling goal_met.
-			if goals, err := t.ts.ListByKind(db.KindGoal, 1000); err == nil && len(goals) > 0 {
-				allMet := true
-				for _, g := range goals {
-					if g.State != "met" {
-						allMet = false
-						break
-					}
-				}
-				if allMet {
-					t.GoalMet = true
-					t.Reason = fmt.Sprintf("all %d goals are met (last triggered by goal %d)", len(goals), goal)
-					return actool.Text(fmt.Sprintf("goal %d marked met; all goals of this task are met — the task is automatically judged complete", goal)), nil
-				}
-			}
-			return actool.Text(fmt.Sprintf("goal %d marked met", goal)), nil
+			// met; if so, automatically judge the task complete (set GoalMet).
+			return t.finishGoalCompletion(goal)
 		})
 }
 

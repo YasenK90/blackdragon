@@ -364,10 +364,25 @@ func (s *ExplorationStore) UpdateGoalPayload(id int64, text, vulnclass string) e
 	return nil
 }
 
-// DeleteGoal hard-deletes a goal node; scoped to kind='goal' so it can never drop
-// an intent/fact by id. The edges (spawns) and anchors reference it with ON DELETE
-// CASCADE, so they go with it; activity.node_id is ON DELETE SET NULL. Returns an
-// error if no such goal exists in this exploration.
+// MergeGoalPayload merges fields into a goal node's payload using jsonb `||`
+// (Pojun, v0.4.96): a write that records proofs cannot clobber the criteria or
+// text already stored, and a later merge cannot drop the proofs. Scoped to
+// kind='goal' so it can never mutate an intent/fact by id. The payload column is
+// JSONB, so `||` is a shallow key merge.
+func (s *ExplorationStore) MergeGoalPayload(id int64, fields map[string]any) error {
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	res, err := s.db.Exec(`UPDATE exploration_nodes SET payload = payload || $1::jsonb WHERE id=$2 AND exploration_id=$3 AND kind='goal'`, string(raw), id, s.expID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("goal does not exist")
+	}
+	return nil
+}
 func (s *ExplorationStore) DeleteGoal(id int64) error {
 	res, err := s.db.Exec(`DELETE FROM exploration_nodes WHERE id=$1 AND exploration_id=$2 AND kind='goal'`, id, s.expID)
 	if err != nil {
