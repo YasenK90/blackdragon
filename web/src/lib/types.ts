@@ -1974,3 +1974,35 @@ export interface InterceptPendingSummary {
   total: number;
   agents: { agent_name: string; count: number }[];
 }
+
+// FindingEnrichment is the AI/manual analysis overlay on a finding (RedDragon port).
+// Display-only: it never changes the finding's own verification_status.
+export interface FindingEnrichment {
+  finding_id: number;
+  name: string;
+  target: string;
+  module: string;
+  severity: string; // human override; empty = use the finding's severity
+  status: string; // open | confirmed | fixed | false_positive | ignored
+  cvss_score: number;
+  cvss_vector: string;
+  cvss_metrics?: unknown;
+  description?: unknown;
+  test_process?: unknown;
+  risk_analysis?: unknown;
+  remediation?: unknown;
+  source: string; // ai | manual
+  created_at: string;
+  updated_at: string;
+}
+
+// FindingEvidence is one screenshot/reproduction artefact attached to a finding.
+export interface FindingEvidence {
+  id: number;
+  finding_id: number;
+  filename: string;
+  caption: string;
+  step_index: number; // reproduction step number (0 = overview/unassigned)
+  sort_order: number;
+  created_at: string;
+}

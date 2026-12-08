@@ -44,6 +44,8 @@ import type {
   Finding,
   FindingAssetTree,
   FindingDeepenResponse,
+  FindingEnrichment,
+  FindingEvidence,
   FindingGroupsPage,
   FindingQuery,
   FindingReportState,
@@ -792,6 +794,18 @@ export const api = {
     ),
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
+  // Enrichment overlay (AI/manual analysis of one finding). GET returns null when the
+  // finding has no enrichment row yet. Patching never changes the finding's own
+  // verification_status — the overlay is display-only on this page.
+  findingEnrichment: (id: string) =>
+    get<{ enrichment: FindingEnrichment | null }>(`/exploration/findings/${encodeURIComponent(id)}/enrichment`).then(
+      (r) => r.enrichment,
+    ),
+  // Screenshot/reproduction evidence attached per finding, each with a served URL.
+  findingEvidence: (id: string) =>
+    get<{ items: { evidence: FindingEvidence; url: string }[] }>(
+      `/exploration/findings/${encodeURIComponent(id)}/evidence`,
+    ).then((r) => arr(r.items)),
   startFindingRetest: (id: string, notes: string) =>
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,
@@ -1574,8 +1588,7 @@ export const api = {
   // --- RBAC (ported from RedDragon) ---
   rbacMe: () => get<RbacAccess>(`/rbac/me`),
   rbacRoles: () => get<{ roles: RbacRole[] }>(`/rbac/roles`),
-  rbacMetadata: () =>
-    get<{ permissions: { key: string; description: string }[]; roles: RbacRole[] }>(`/rbac/metadata`),
+  rbacMetadata: () => get<{ permissions: { key: string; description: string }[]; roles: RbacRole[] }>(`/rbac/metadata`),
   auditLogs: (limit = 100) => get<{ logs: AuditLog[] }>(`/audit-logs?limit=${limit}`),
 };
 

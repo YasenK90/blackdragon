@@ -164,6 +164,146 @@ func permissionForRequest(method, path string) string {
 		return "rbac:write"
 	}
 
+	// dashboard overview: its own permission (catalog "dashboard:read").
+	if p == "/dashboard" || p == "/stats" {
+		return "dashboard:read"
+	}
+
+	// task-archives / task-templates / task-categories are task-family resources.
+	if strings.HasPrefix(p, "/task-archives") || strings.HasPrefix(p, "/task-templates") ||
+		strings.HasPrefix(p, "/task-categories") {
+		switch m {
+		case http.MethodGet:
+			return "task:read"
+		case http.MethodDelete:
+			return "task:delete"
+		default:
+			return "task:write"
+		}
+	}
+
+	// triggers live under agent management.
+	if strings.HasPrefix(p, "/triggers") {
+		if m == http.MethodGet {
+			return "agent:read"
+		}
+		return "agent:write"
+	}
+
+	// chat-bridges and raw chat/upload are task steering (send chat, drive a task).
+	if strings.HasPrefix(p, "/chat-bridges") || strings.HasPrefix(p, "/chat") {
+		return "task:write"
+	}
+
+	// target-gate exemptions weaken scope enforcement, so they are config.
+	if strings.HasPrefix(p, "/target-gate") {
+		if m == http.MethodGet {
+			return "config:read"
+		}
+		return "config:write"
+	}
+
+	// asset-intercept rules gate which hosts the browser/proxy may touch: scope config.
+	if strings.HasPrefix(p, "/asset-intercept") {
+		if m == http.MethodGet {
+			return "intercept:read"
+		}
+		return "intercept:write"
+	}
+
+	// browser control (start/stream/input/control) drives a live host surface: tool.
+	if strings.HasPrefix(p, "/browser") {
+		if m == http.MethodGet {
+			return "tool:read"
+		}
+		return "tool:write"
+	}
+
+	// proxy-pool config routes through llm/network configuration.
+	if strings.HasPrefix(p, "/proxy-pool") {
+		if m == http.MethodGet {
+			return "config:read"
+		}
+		return "config:write"
+	}
+
+	// tokens / token-usage views belong to the dashboard.
+	if strings.HasPrefix(p, "/tokens") {
+		return "dashboard:read"
+	}
+
+	// audit-logs is the audit trail.
+	if strings.HasPrefix(p, "/audit") || strings.HasPrefix(p, "/audit-logs") {
+		return "log:read"
+	}
+
+	// notification channels/deliveries are operator config.
+	if strings.HasPrefix(p, "/notify") {
+		if m == http.MethodGet {
+			return "config:read"
+		}
+		return "config:write"
+	}
+
+	// scopesentry sync mutates the asset scope set.
+	if strings.HasPrefix(p, "/sync") {
+		if m == http.MethodGet {
+			return "asset:read"
+		}
+		return "asset:write"
+	}
+
+	// skill-gaps / visibility are skill-surface views.
+	if strings.HasPrefix(p, "/skill-gaps") || strings.HasPrefix(p, "/visibility") {
+		if m == http.MethodGet {
+			return "skill:read"
+		}
+		return "skill:write"
+	}
+
+	// gc is a system maintenance action.
+	if p == "/gc" {
+		return "config:write"
+	}
+
+	// command catalogue views are tool reference data.
+	if strings.HasPrefix(p, "/commands") {
+		return "tool:read"
+	}
+
+	// side questions are steering prompts attached to a task.
+	if strings.HasPrefix(p, "/side-questions") {
+		if m == http.MethodGet {
+			return "task:read"
+		}
+		return "task:write"
+	}
+
+	// opening a main chat session starts/steers a task.
+	if strings.HasPrefix(p, "/exploration/main-session") {
+		return "task:write"
+	}
+
+	// conversations are chat sessions attached to tasks: read to view, write to steer.
+	if strings.HasPrefix(p, "/conversations") {
+		switch m {
+		case http.MethodGet:
+			return "task:read"
+		case http.MethodDelete:
+			return "task:delete"
+		default:
+			return "task:write"
+		}
+	}
+
+	// workspace is the operator's file surface on the host: a tool-class capability.
+	if strings.HasPrefix(p, "/workspace") {
+		if m == http.MethodGet {
+			return "tool:read"
+		}
+		return "tool:write"
+	}
+
 	// dashboard / stats / commands / conversations / workspace / sync / notify /
 	// sidequestion … are unmapped on purpose: fail-open keeps them usable and
 	// they carry no cross-user data beyond what the modules above already gate.
