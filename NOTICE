@@ -1,0 +1,38 @@
+ARTEX Unified — provenance and attribution
+=========================================
+
+This repository is a three-way merge of three AGPL-3.0 ARTEX forks. It is not
+any one of them; it takes a current upstream base and ports capability from the
+other two onto it.
+
+1. ARTEX (base) — the architectural foundation, imported at v0.7.1-373.
+   https://github.com/BaaRai/ARTEX
+   Copyright (c) Autumn-27 and ARTEX contributors.
+
+2. RedDragon — source of the DOCX reporting pipeline, finding enrichment,
+   per-step reproduction evidence, RBAC/audit and 24 methodology skills.
+   https://github.com/YasenK90/RedDragon
+   RedDragon is itself a derivative of ARTEX and of AntiFox, which it ported
+   from:
+     AntiFox — https://github.com/AntiFox-AI/antifox (AGPL-3.0)
+     A fork of ARTEX v0.1.1; its upstream provenance is preserved in the files
+     it contributed.
+
+3. RuoJi6/ARTEX — source of the per-command resource guards now under
+   internal/toolguard (cgroup memory/PID caps, timeout, capped output) and the
+   browser User-Agent rotation under internal/httpidentity.
+   https://github.com/RuoJi6/ARTEX
+
+All three are licensed under the GNU Affero General Public License v3.0 (see
+LICENSE). This repository is a derivative work of all three and is distributed
+under AGPL-3.0 with full source availability, per the license.
+
+Not merged, and therefore not attributed as code here: RuoJi6/ARTEX's
+self-updater (internal/toolguard and internal/httpidentity are the only Ruo
+packages used), RedDragon's pgvector knowledge base (retrieval is deferred to
+an external service), and RedDragon's finding_evidence-for-identity user model
+(this repo uses ARTEX's users table as the single identity record).
+
+Third-party assets embedded in the binary keep their own licenses; see
+knowledge/NOTICE and knowledge/licenses/ for the taxonomy pack sources
+(MITRE ATT&CK, OWASP WSTG, MITRE CWE).
