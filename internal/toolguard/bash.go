@@ -25,6 +25,8 @@ import (
 	"strings"
 
 	actool "github.com/Autumn-27/norma/tool"
+
+	"github.com/Autumn-27/artex/internal/otguard"
 )
 
 // SandboxActive reports whether a sandbox executor is installed for this
@@ -54,6 +56,12 @@ func (t *HostBash) Call(ctx context.Context, input json.RawMessage, tc *actool.T
 	}
 	if strings.TrimSpace(in.Command) == "" {
 		return actool.Errorf("Error: command is required"), nil
+	}
+	// OT/ICS guard (Phase 2): refuse a host-mode command that would send bytes to
+	// an industrial process-protocol port before it runs. A reduction of risk on
+	// the host path; the sandbox path relies on the container's isolation.
+	if d := otguard.Classify(in.Command); d.Refused {
+		return actool.Errorf(fmt.Sprintf("Error: command refused by the OT/ICS guard — %s. Port discovery without an application payload (naabu/nmap, nc -z) and identification reads are permitted; a byte emission to a process protocol is not.", d.Reason)), nil
 	}
 	workDir := ""
 	if tc != nil {
