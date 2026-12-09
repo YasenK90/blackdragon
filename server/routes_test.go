@@ -26,6 +26,7 @@ var wantPublicRoutes = []string{
 	"POST /api/auth/change-password",
 	"GET /api/health",
 	"GET /api/ready",
+	"GET /api/metrics", // Prometheus scrape surface: counts only, public by design
 }
 
 // Every API route is registered with a permission, and the public ones are
