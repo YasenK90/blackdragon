@@ -12,6 +12,8 @@ import (
 
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
+
+	"github.com/Autumn-27/artex/internal/pricing"
 )
 
 // Hierarchical run budgets (off by default). Levels: task -> intent (one worker
@@ -112,6 +114,52 @@ type BudgetLedger struct {
 	plannerRuns  int64
 	plannerSpent Spend
 	wrapup       bool // the forced wrap-up has started
+	// costByModel accumulates tokens per model for the display-only USD readout.
+	// It never feeds a budget decision; Record/IntentMeter/PlannerMeter remain the
+	// only meters of the token/turn gate.
+	costByModel map[string]tokenPair
+}
+
+type tokenPair struct{ in, out int64 }
+
+// RecordModel accumulates per-model tokens for the cost readout. It does NOT
+// move the budget (tokens/turns) — that is Record's job. A nil ledger is a no-op.
+func (l *BudgetLedger) RecordModel(model string, u llm.Usage) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.costByModel == nil {
+		l.costByModel = map[string]tokenPair{}
+	}
+	p := l.costByModel[model]
+	p.in += int64(u.InputTokens)
+	p.out += int64(u.OutputTokens)
+	l.costByModel[model] = p
+}
+
+// CostUSD is the display-only dollar cost of this task's metered calls, summed
+// from per-model token totals via internal/pricing. Unknown models contribute 0.
+// A nil ledger costs 0.
+func (l *BudgetLedger) CostUSD() float64 {
+	if l == nil {
+		return 0
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var total float64
+	for model, p := range l.costByModel {
+		total += SpendCost(model, p.in, p.out)
+	}
+	return total
+}
+
+// SpendCost is the USD cost of in/out tokens at a model's reference price. An
+// unknown model returns 0 (pricing.Estimate reports known=false).
+func SpendCost(model string, inTok, outTok int64) float64 {
+	usd, _ := pricing.Estimate(model, inTok, outTok)
+	return usd
 }
 
 // NewBudgetLedger returns nil when no budget is set: callers then change nothing.
