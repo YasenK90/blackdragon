@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmpool"
+	"github.com/blackdragon/blackdragon/agent"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/llmpool"
 	"github.com/Autumn-27/norma/llm"
 )
 

@@ -1,6 +1,6 @@
 package server
 
-import "github.com/Autumn-27/artex/server/perm"
+import "github.com/blackdragon/blackdragon/server/perm"
 
 // registerRedDragonRoutes installs the routes ported from RedDragon (AntiFox,
 // AGPL-3.0): deliverable reports, finding enrichment, and finding evidence.

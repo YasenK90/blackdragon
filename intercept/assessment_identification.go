@@ -3,7 +3,7 @@ package intercept
 import (
 	"net/http"
 
-	"github.com/Autumn-27/artex/internal/httpidentity"
+	"github.com/blackdragon/blackdragon/internal/httpidentity"
 )
 
 // ApplyAssessmentUserAgent adds the task's configured identifier to a target

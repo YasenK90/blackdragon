@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/blackdragon/blackdragon/db"
 )
 
 // The coverage report renders the coverage ledger honestly: an incomplete or

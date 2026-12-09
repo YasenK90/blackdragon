@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/blackdragon/blackdragon/db"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

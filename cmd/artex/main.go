@@ -22,12 +22,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/config"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/sandbox"
-	"github.com/Autumn-27/artex/server"
+	"github.com/blackdragon/blackdragon/agent"
+	"github.com/blackdragon/blackdragon/config"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/egress"
+	"github.com/blackdragon/blackdragon/sandbox"
+	"github.com/blackdragon/blackdragon/server"
 )
 
 // configSnapshot is the single startup log line describing the effective

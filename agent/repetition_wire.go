@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/Autumn-27/artex/internal/repetition"
+import "github.com/blackdragon/blackdragon/internal/repetition"
 
 // roundRepetition adapts the repetition detector to a planner round. The planner
 // sees tool RESULT activities (tool + summary), so the signature is that pair: the

@@ -33,7 +33,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/internal/proxyprobe"
+	"github.com/blackdragon/blackdragon/internal/proxyprobe"
 	"gopkg.in/yaml.v3"
 )
 

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/server/perm"
+	"github.com/blackdragon/blackdragon/server/perm"
 )
 
 // documentedFailOpen lists authenticated route patterns that deliberately carry

@@ -3,7 +3,7 @@ package verify
 import (
 	"context"
 
-	"github.com/Autumn-27/artex/review"
+	"github.com/blackdragon/blackdragon/review"
 )
 
 // Finding is the minimal view a gate reasons over. It deliberately omits the

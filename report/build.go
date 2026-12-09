@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"github.com/blackdragon/blackdragon/agent"
+	"github.com/blackdragon/blackdragon/db"
 )
 
 // rePlatformDataPath / reVarFolders match PLATFORM-INTERNAL scratch paths only —

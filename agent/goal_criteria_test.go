@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/blackdragon/blackdragon/db"
 )
 
 // goalCriteria reads a goal node's acceptance criteria from its payload. A goal

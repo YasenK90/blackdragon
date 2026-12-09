@@ -3,7 +3,7 @@ package verify
 import (
 	"context"
 
-	"github.com/Autumn-27/artex/review"
+	"github.com/blackdragon/blackdragon/review"
 )
 
 // SeverityGate applies the capability severity floor inside the chain: a

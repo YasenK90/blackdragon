@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/blackdragon/blackdragon/db"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

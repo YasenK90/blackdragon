@@ -22,7 +22,7 @@ const (
 	sarifVersion   = "2.1.0"
 	sarifSchema    = "https://json.schemastore.org/sarif-2.1.0.json"
 	sarifToolName  = "BlackDragon"
-	sarifToolURI   = "https://github.com/Autumn-27/artex"
+	sarifToolURI   = "https://github.com/blackdragon/blackdragon"
 	sarifAnchorURI = "SECURITY.md"
 )
 

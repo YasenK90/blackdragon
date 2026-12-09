@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/report"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/report"
 )
 
 // enrichmentDTO is the wire shape (report.Enrichment fields + status/source/severity).

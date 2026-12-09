@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/chatbridge"
-	"github.com/Autumn-27/artex/db"
+	"github.com/blackdragon/blackdragon/agent"
+	"github.com/blackdragon/blackdragon/chatbridge"
+	"github.com/blackdragon/blackdragon/db"
 )
 
 // bridgeCommandServer is a Server with one task and an enabled fake bridge

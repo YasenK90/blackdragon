@@ -3,7 +3,7 @@ package verify
 import (
 	"testing"
 
-	"github.com/Autumn-27/artex/review"
+	"github.com/blackdragon/blackdragon/review"
 )
 
 // Status qualification (Dark-Moon): three levels, and UNCONFIRMED caps severity at

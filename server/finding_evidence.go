@@ -32,7 +32,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/report"
+	"github.com/blackdragon/blackdragon/report"
 )
 
 const (

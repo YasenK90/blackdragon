@@ -9,7 +9,7 @@ import (
 	"github.com/Autumn-27/norma/skill"
 	actool "github.com/Autumn-27/norma/tool"
 
-	"github.com/Autumn-27/artex/internal/skillrouter"
+	"github.com/blackdragon/blackdragon/internal/skillrouter"
 )
 
 // routeSkillTool is a read-only tool the agent can call to pick ONE skill for a

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/intercept"
 )
 
 // parseHardeningRules extracts the [hardening] INSERT tuples directly from

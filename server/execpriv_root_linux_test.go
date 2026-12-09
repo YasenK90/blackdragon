@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
+	"github.com/blackdragon/blackdragon/agent"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

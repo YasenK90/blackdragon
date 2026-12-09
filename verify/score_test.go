@@ -3,7 +3,7 @@ package verify
 import (
 	"testing"
 
-	"github.com/Autumn-27/artex/review"
+	"github.com/blackdragon/blackdragon/review"
 )
 
 // Port of redstrike-ai/scripts/evidence_score.py (logic only). Each test case is

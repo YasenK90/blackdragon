@@ -24,10 +24,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/sandbox"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/egress"
+	"github.com/blackdragon/blackdragon/intercept"
+	"github.com/blackdragon/blackdragon/sandbox"
 
 	"github.com/miekg/dns"
 	"github.com/projectdiscovery/dnsx/libs/dnsx"

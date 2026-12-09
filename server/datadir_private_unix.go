@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/blackdragon/blackdragon/traffic"
 )
 
 // LockDownPrivateDataDirs keeps <dataDir>/transcripts and <dataDir>/noa

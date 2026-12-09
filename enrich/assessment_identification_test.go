@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/config"
-	"github.com/Autumn-27/artex/egress"
-	"github.com/Autumn-27/artex/intercept"
+	"github.com/blackdragon/blackdragon/config"
+	"github.com/blackdragon/blackdragon/egress"
+	"github.com/blackdragon/blackdragon/intercept"
 )
 
 func TestAssessmentEnrichmentUserAgent(t *testing.T) {

@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/evidence"
-	"github.com/Autumn-27/artex/server/perm"
+	"github.com/blackdragon/blackdragon/agent"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/evidence"
+	"github.com/blackdragon/blackdragon/server/perm"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

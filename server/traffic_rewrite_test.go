@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/traffic"
-	"github.com/Autumn-27/artex/traffic/rewrite"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/traffic"
+	"github.com/blackdragon/blackdragon/traffic/rewrite"
 )
 
 const rewriteAPI = "/api/traffic/rewrite-rules"

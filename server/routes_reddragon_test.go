@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/server/perm"
+	"github.com/blackdragon/blackdragon/server/perm"
 )
 
 // The RedDragon ports (reports, enrichment, evidence) must be registered with

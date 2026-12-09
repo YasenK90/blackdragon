@@ -21,10 +21,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/report"
-	"github.com/Autumn-27/artex/verify"
+	"github.com/blackdragon/blackdragon/agent"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/report"
+	"github.com/blackdragon/blackdragon/verify"
 )
 
 type reportJob struct {

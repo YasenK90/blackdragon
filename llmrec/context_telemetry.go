@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/blackdragon/blackdragon/db"
 	"github.com/Autumn-27/norma/llm"
 )
 

@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/Autumn-27/artex/internal/toolguard"
+import "github.com/blackdragon/blackdragon/internal/toolguard"
 
 // The host-mode Bash guard must not engage while a sandbox is active: the
 // container already enforces memory/PID/timeout limits, and a second limit

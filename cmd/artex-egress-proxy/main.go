@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/Autumn-27/artex/sandbox"
+	"github.com/blackdragon/blackdragon/sandbox"
 )
 
 func envInt(name string, def int) int {

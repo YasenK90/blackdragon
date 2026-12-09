@@ -15,11 +15,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmrec"
-	"github.com/Autumn-27/artex/server/perm"
-	"github.com/Autumn-27/artex/sidequestion"
+	"github.com/blackdragon/blackdragon/agent"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/llmrec"
+	"github.com/blackdragon/blackdragon/server/perm"
+	"github.com/blackdragon/blackdragon/sidequestion"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/transcript"
 )

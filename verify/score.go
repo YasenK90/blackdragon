@@ -13,7 +13,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/Autumn-27/artex/review"
+	"github.com/blackdragon/blackdragon/review"
 )
 
 // Named weights (sum to 100), documented constants mirroring the Python module.

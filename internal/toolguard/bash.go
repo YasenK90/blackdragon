@@ -28,8 +28,8 @@ import (
 
 	"log/slog"
 
-	"github.com/Autumn-27/artex/internal/honeyguard"
-	"github.com/Autumn-27/artex/internal/otguard"
+	"github.com/blackdragon/blackdragon/internal/honeyguard"
+	"github.com/blackdragon/blackdragon/internal/otguard"
 )
 
 // SandboxActive reports whether a sandbox executor is installed for this

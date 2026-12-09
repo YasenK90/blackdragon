@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/sandbox"
+	"github.com/blackdragon/blackdragon/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

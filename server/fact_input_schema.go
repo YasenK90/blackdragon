@@ -5,7 +5,7 @@ import (
 	"log"
 	"slices"
 
-	"github.com/Autumn-27/artex/agent"
+	"github.com/blackdragon/blackdragon/agent"
 )
 
 // SeedTool only inserts new rows. Repair existing built-ins too, while keeping
