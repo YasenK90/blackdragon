@@ -188,6 +188,9 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 			// once here — this closure is rebuilt per run, so the captured value always
 			// belongs to this run.
 			extra = append(extra, meterSkillTool(reg.Tool(), pg, reg, a.Key, agent.RunInfoFrom(ctx)))
+			// Skill router: name the one best skill for a task hint (redcat idea),
+			// honest fallback — it never force-fits an unrelated skill.
+			extra = append(extra, routeSkillTool(reg))
 		}
 
 		// host tools (traffic / orchestration / custom) — added to every agent's base;
