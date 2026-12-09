@@ -742,6 +742,7 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	// pause / kill / shutdown.
 	input += "\n\n" + planningRoundContract
 	var toolErrors []string
+	rep := newRoundRepetition()
 	_, terminal, err := captureRun(ctx, opts, input,
 		func(r db.Activity) {
 			if r.Kind == "tool_result" && len(toolErrors) < 4 && (r.IsError || (r.Tool == "add_intent" && strings.Contains(r.Detail, `"errors"`))) {
@@ -750,6 +751,12 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 					detail = truncOutput(r.Detail, 2000)
 				}
 				toolErrors = append(toolErrors, r.Tool+": "+detail)
+			}
+			// Loop signal: the same tool returning the same summary repeatedly is a
+			// stall the dispatch-count check does not see. Feed it into toolErrors so
+			// the existing no-progress path reacts (no new gate).
+			if r.Kind == "tool_result" && rep.observe(r.Tool, r.Summary) && len(toolErrors) < 4 {
+				toolErrors = append(toolErrors, r.Tool+": repeated identical result — the agent appears to be looping; change approach or record a wait")
 			}
 			if emit != nil {
 				r.Worker = "planner" // planner activity has no intent_id (it generates them)
