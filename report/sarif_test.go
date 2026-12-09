@@ -111,3 +111,19 @@ func TestWriteSARIFProducesValidFile(t *testing.T) {
 		t.Fatalf("written version = %v", got["version"])
 	}
 }
+
+// The CI gate reads SARIF levels: a proven high/critical finding must be an
+// "error" result so a `select(.level=="error")` step fails the build. This pins
+// the contract the CI doc relies on.
+func TestSARIFHighIsErrorForCIGate(t *testing.T) {
+	log := BuildSARIF([]SARIFFinding{{ID: 1, VulnClass: "sqli", Name: "n", Severity: "high", Target: "https://t/x"}}, SARIFOptions{})
+	errCount := 0
+	for _, r := range log.Runs[0].Results {
+		if r.Level == "error" {
+			errCount++
+		}
+	}
+	if errCount == 0 {
+		t.Fatal("a high finding must be an error-level result for the CI gate to fail")
+	}
+}
