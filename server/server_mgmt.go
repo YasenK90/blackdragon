@@ -33,6 +33,7 @@ import (
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/internal/skillrouter"
 	"github.com/Autumn-27/artex/notify"
 	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/norma/llm"
@@ -1450,6 +1451,11 @@ func warnBrokenSkills(dir string) {
 	}
 	for _, s := range reg.List() {
 		if s.Dir == "" || s.Name == filepath.Base(s.Dir) {
+			// An undescribed skill is not safely routable (skillrouter.RequireFields):
+			// surface it so an operator adds a reviewable description.
+			if err := skillrouter.RequireFields(skillrouter.Doc{ID: s.Name, Name: s.Name, Description: s.Description}); err != nil {
+				slog.Warn("[skill] "+err.Error(), "path", filepath.Join(s.Dir, "SKILL.md"))
+			}
 			continue
 		}
 		slog.Warn("[skill] frontmatter did not parse (loaded under directory name; fix YAML in SKILL.md)", "skill", s.Name, "path", filepath.Join(s.Dir, "SKILL.md"))

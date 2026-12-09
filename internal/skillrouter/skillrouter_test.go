@@ -69,3 +69,12 @@ func TestRouteTopN(t *testing.T) {
 		t.Fatal("matches must be sorted by score desc")
 	}
 }
+
+func TestRequireFieldsFlagsUndescribed(t *testing.T) {
+	if err := RequireFields(Doc{ID: "x", Name: "x"}); err == nil {
+		t.Fatal("an undescribed skill must be flagged (not safely routable)")
+	}
+	if err := RequireFields(Doc{ID: "y", Name: "y", Description: "d"}); err != nil {
+		t.Fatalf("a described skill must pass: %v", err)
+	}
+}
