@@ -165,6 +165,10 @@ func safeName(s string) string {
 	return out
 }
 
+// SafeName is the exported form of safeName for callers outside the package
+// (e.g. the server building a .sarif filename).
+func SafeName(s string) string { return safeName(s) }
+
 // nowStamp returns a filesystem-safe timestamp. Date.now is available in Go (unlike
 // the workflow sandbox); use wall clock for a unique-ish filename.
 func nowStamp(_ context.Context) string {

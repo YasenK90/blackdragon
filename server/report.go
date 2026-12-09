@@ -111,6 +111,28 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 		}
 		if format == "md" || format == "markdown" {
 			outPath, err = report.GenerateMarkdownFile(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID, gate)
+		} else if format == "sarif" {
+			// SARIF deliverable: same exit gate as DOCX/MD, then a SARIF 2.1.0 document
+			// from the already-assembled findings. A blocked gate sets the job failed.
+			if ger := gate(); ger != nil {
+				s.reportMu.Lock()
+				job.Status = "failed"
+				job.Error = ger.Error()
+				s.reportMu.Unlock()
+				return
+			}
+			sv := make([]report.SARIFFinding, 0, len(in.Findings))
+			for _, f := range in.Findings {
+				sv = append(sv, report.SARIFFinding{
+					ID:        f.FindingID,
+					VulnClass: f.VulnClass,
+					Severity:  f.Severity,
+					Summary:   f.Summary,
+					Target:    f.Target,
+				})
+			}
+			outPath = filepath.Join(s.m.dir, "reports", fmt.Sprintf("task-%s-%d.sarif", report.SafeName(taskID), time.Now().Unix()))
+			err = report.WriteSARIF(outPath, report.BuildSARIF(sv, report.SARIFOptions{ToolVersion: "blackdragon"}))
 		} else {
 			outPath, err = report.GenerateDocx(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID, gate)
 		}

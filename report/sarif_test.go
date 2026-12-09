@@ -2,6 +2,7 @@ package report
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 )
 
@@ -88,5 +89,25 @@ func TestSARIFJSONMarshals(t *testing.T) {
 	log := BuildSARIF([]SARIFFinding{{ID: 1, VulnClass: "x", Name: "n", Severity: "high", Target: "https://t/x"}}, SARIFOptions{})
 	if _, err := json.Marshal(log); err != nil {
 		t.Fatalf("SARIF must marshal to JSON: %v", err)
+	}
+}
+
+func TestWriteSARIFProducesValidFile(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/out/task.sarif"
+	log := BuildSARIF([]SARIFFinding{{ID: 1, VulnClass: "sqli", Name: "n", Severity: "high", Target: "https://t/x"}}, SARIFOptions{ToolVersion: "v"})
+	if err := WriteSARIF(path, log); err != nil {
+		t.Fatalf("WriteSARIF: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("written SARIF is not valid JSON: %v", err)
+	}
+	if got["version"] != "2.1.0" {
+		t.Fatalf("written version = %v", got["version"])
 	}
 }
