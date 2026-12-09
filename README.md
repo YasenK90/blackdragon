@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="web/public/logo.svg" width="84" alt="ARTEX logo" />
+<img src="web/public/logo.svg" width="84" alt="BlackDragon logo" />
 
-# ARTEX
+# BlackDragon
 
-**Autonomous penetration testing that keeps its receipts.**
+**Autonomous penetration testing that keeps its receipts — and proves them.**
 
 
 Self-hosted multi-agent offensive security. A planner explores, workers run real tools,
