@@ -1,0 +1,8 @@
+# Scrapes BlackDragon's public /api/metrics (counts only). See server/metrics.go.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: blackdragon
+    metrics_path: /api/metrics
+    static_configs:
+      - targets: ["artex:8787"]
