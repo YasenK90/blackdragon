@@ -25,19 +25,20 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Autumn-27/norma/llm"
+	actool "github.com/Autumn-27/norma/tool"
+	"github.com/Autumn-27/norma/transcript"
 	"github.com/blackdragon/blackdragon/agent"
 	"github.com/blackdragon/blackdragon/archivestore"
 	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/egress"
 	"github.com/blackdragon/blackdragon/intercept"
+	"github.com/blackdragon/blackdragon/internal/tracing"
 	"github.com/blackdragon/blackdragon/llmpool"
 	"github.com/blackdragon/blackdragon/llmrec"
 	"github.com/blackdragon/blackdragon/report"
 	"github.com/blackdragon/blackdragon/server/perm"
 	"github.com/blackdragon/blackdragon/traffic"
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
 )
 
 // BuildVersion is the backend application version, injected from cmd/artex at
@@ -1198,7 +1199,16 @@ func (s *Server) handlerFor(mux *apiMux) http.Handler {
 		if r.URL.Path == "/api/target-gate/posture" {
 			w.Header().Set("Cache-Control", "no-store")
 		}
-		securedAPI.ServeHTTP(w, r)
+		// Opt-in per-request span with a BOUNDED route name; a cheap no-op when
+		// tracing is off (server/tracing seam -> internal/tracing).
+		ctx, endSpan := tracing.StartRequestSpan(r.Context(), r.Method, r.URL.Path)
+		rec := &statusRecorder{ResponseWriter: w}
+		securedAPI.ServeHTTP(rec, r.WithContext(ctx))
+		code := rec.code
+		if code == 0 {
+			code = http.StatusOK
+		}
+		endSpan(code)
 	})
 	root := http.NewServeMux()
 	// Wrap the API in the bounded-label request-metrics middleware (counts only;
