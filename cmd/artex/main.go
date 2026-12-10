@@ -26,6 +26,7 @@ import (
 	"github.com/blackdragon/blackdragon/config"
 	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/egress"
+	"github.com/blackdragon/blackdragon/internal/tracing"
 	"github.com/blackdragon/blackdragon/sandbox"
 	"github.com/blackdragon/blackdragon/server"
 )
@@ -143,6 +144,15 @@ func run() int {
 	// GET /api/health can report them to the frontend top bar.
 	server.BuildVersion = version
 	server.BuildCommit = revision
+
+	// Opt-in OpenTelemetry tracing: no-op unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
+	if shutdownTracing, terr := tracing.Setup(context.Background(), version); terr == nil {
+		defer func() {
+			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = shutdownTracing(sctx)
+		}()
+	}
 
 	printBanner(*addr)
 
