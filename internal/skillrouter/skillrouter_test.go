@@ -78,3 +78,12 @@ func TestRequireFieldsFlagsUndescribed(t *testing.T) {
 		t.Fatalf("a described skill must pass: %v", err)
 	}
 }
+
+// A hyphenated hint word (a common vuln-name form: "SQL-Injection",
+// "command-injection") must still route — the hyphen is a token boundary, not part
+// of the token.
+func TestRouteHyphenatedHint(t *testing.T) {
+	if b, ok := Best("SQL-Injection in the parameter", docs); !ok || b.ID != "sql-injection-testing" {
+		t.Fatalf("hyphenated hint did not route: %+v ok=%v", b, ok)
+	}
+}
