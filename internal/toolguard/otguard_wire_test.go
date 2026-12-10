@@ -69,3 +69,26 @@ func TestHostBashHoneyguardAdvisoryDoesNotBlock(t *testing.T) {
 		t.Fatalf("honeyguard is advisory and must not block, got %q", res.Flatten())
 	}
 }
+
+// The output-tokenize hook, when set on the run's Config, scrubs tool output
+// before the model sees it (the privacy gateway's re-tokenize-on-output guarantee).
+func TestHostBashTokenizesOutput(t *testing.T) {
+	old := SandboxActive
+	SandboxActive = func() bool { return false }
+	defer func() { SandboxActive = old }()
+
+	inner := &fakeTool{called: false}
+	h := &HostBash{CoreTool: inner, Inner: inner, Cfg: Config{
+		Tokenize: func(s string) string { return strings.ReplaceAll(s, "REAL_IP", "IP_PRIVATE_001") },
+	}}
+	res, err := h.Call(context.Background(), json.RawMessage(`{"command":"echo REAL_IP"}`), nil)
+	if err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if strings.Contains(res.Flatten(), "REAL_IP") {
+		t.Fatalf("output not tokenized before return: %q", res.Flatten())
+	}
+	if !strings.Contains(res.Flatten(), "IP_PRIVATE_001") {
+		t.Fatalf("expected the tokenized placeholder, got %q", res.Flatten())
+	}
+}

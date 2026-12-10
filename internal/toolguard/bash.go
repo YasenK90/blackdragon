@@ -112,6 +112,11 @@ func (t *HostBash) Call(ctx context.Context, input json.RawMessage, tc *actool.T
 	if tc != nil {
 		out = actool.Capture(tc, out)
 	}
+	// Privacy gateway seam: re-tokenize tool output before it returns to the model.
+	// nil (default) = no-op; the run's Config carries its vault tokenizer.
+	if t.Cfg.Tokenize != nil {
+		out = t.Cfg.Tokenize(out)
+	}
 	return actool.Text(out), nil
 }
 

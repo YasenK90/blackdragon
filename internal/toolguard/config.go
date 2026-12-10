@@ -38,6 +38,9 @@ type Config struct {
 	PollInterval   time.Duration // RSS watchdog poll cadence
 	Grace          time.Duration // sustained over-limit duration before kill (spikes >=1.25x kill immediately)
 	MaxOutputBytes int           // hard cap on captured combined stdout+stderr
+	// Tokenize, when set, scrubs captured output before it returns to the model
+	// (privacy gateway). Per-instance, so it does not leak between runs. Nil = no-op.
+	Tokenize func(string) string
 }
 
 // FromEnv reads the active guard configuration from environment variables,
