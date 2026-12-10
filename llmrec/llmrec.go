@@ -75,6 +75,15 @@ func WithUsageSink(ctx context.Context, sink func(llm.Usage)) context.Context {
 	return context.WithValue(ctx, usageSinkContextKey{}, sink)
 }
 
+type modelUsageSinkContextKey struct{}
+
+// WithModelUsageSink attaches a callback that receives the model name and usage of
+// every metered call made under ctx. Used by the priced cost readout, which needs
+// the model to attribute tokens to a dollar figure; the plain usage sink lacks it.
+func WithModelUsageSink(ctx context.Context, sink func(model string, usage llm.Usage)) context.Context {
+	return context.WithValue(ctx, modelUsageSinkContextKey{}, sink)
+}
+
 type stopSinkContextKey struct{}
 
 // WithStopSink attaches a callback that receives the stop reason of every call
@@ -345,6 +354,9 @@ func (r *Recorder) recordUsage(ctx context.Context, taskID string, expID int64, 
 	}
 	if sink, _ := ctx.Value(usageSinkContextKey{}).(func(llm.Usage)); sink != nil {
 		sink(usage)
+	}
+	if msink, _ := ctx.Value(modelUsageSinkContextKey{}).(func(string, llm.Usage)); msink != nil {
+		msink(r.model, usage)
 	}
 	if r.pg == nil {
 		return

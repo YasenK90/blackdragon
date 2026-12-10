@@ -6,6 +6,7 @@ import (
 
 	"github.com/blackdragon/blackdragon/agent"
 	"github.com/blackdragon/blackdragon/llmrec"
+	"github.com/Autumn-27/norma/llm"
 )
 
 // Hierarchical run budgets (agent/budget.go), off unless an ARTEX_*_BUDGET_* env
@@ -81,7 +82,10 @@ func (e *Engine) budgetRoundCtx(ctx context.Context, t *Task, wrapup bool) conte
 	}
 	m := l.StartPlannerRound(wrapup)
 	ctx = agent.WithBudgetRound(ctx, agent.BudgetRound{Line: l.State().Line(), WrapUp: wrapup, Meter: m})
-	return llmrec.WithUsageSink(ctx, m.Record)
+	ctx = llmrec.WithUsageSink(ctx, m.Record)
+	// Feed the priced cost readout too: the model sink attributes tokens to a model
+	// so BudgetLedger.CostUSD() is not dormant.
+	return llmrec.WithModelUsageSink(ctx, func(model string, u llm.Usage) { l.RecordModel(model, u) })
 }
 
 // budgetBlocksClaim reports whether a worker must not claim a new intent: the
@@ -114,5 +118,7 @@ func (e *Engine) budgetIntent(ctx context.Context, taskID string) (context.Conte
 		return ctx, nil
 	}
 	m := l.StartIntent()
-	return llmrec.WithUsageSink(agent.WithIntentMeter(ctx, m), m.Record), m
+	mctx := llmrec.WithUsageSink(agent.WithIntentMeter(ctx, m), m.Record)
+	mctx = llmrec.WithModelUsageSink(mctx, func(model string, u llm.Usage) { l.RecordModel(model, u) })
+	return mctx, m
 }
