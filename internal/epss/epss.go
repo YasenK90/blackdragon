@@ -14,6 +14,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -131,4 +133,56 @@ func (t *Table) Lookup(cve string) (Score, bool) {
 	}
 	s, ok := t.byCVE[strings.ToUpper(strings.TrimSpace(cve))]
 	return s, ok
+}
+
+// Item is one prioritizable finding-like object: its text may mention a CVE.
+type Item struct {
+	ID   int64
+	Text string
+}
+
+var cveRe = regexp.MustCompile(`(?i)\bCVE-\d{4}-\d{4,7}\b`)
+
+// CVEOf returns the first CVE id in text (upper-cased), or "" if none.
+func CVEOf(text string) string {
+	m := cveRe.FindString(text)
+	if m == "" {
+		return ""
+	}
+	return strings.ToUpper(m)
+}
+
+// Prioritize orders items by EPSS percentile descending (highest exploitation
+// likelihood first). Items with no CVE or an unknown CVE rank after those with a
+// score, preserving their input order (stable). A nil table keeps input order.
+func Prioritize(items []Item, tbl *Table) []Item {
+	if tbl == nil {
+		return items
+	}
+	type scored struct {
+		it  Item
+		pct float64
+		has bool
+		idx int
+	}
+	sc := make([]scored, len(items))
+	for i, it := range items {
+		s, ok := tbl.Lookup(CVEOf(it.Text))
+		sc[i] = scored{it: it, pct: s.Percentile, has: ok, idx: i}
+	}
+	sort.SliceStable(sc, func(i, j int) bool {
+		// Items with a score rank ahead of items without.
+		if sc[i].has != sc[j].has {
+			return sc[i].has
+		}
+		if sc[i].has && sc[i].pct != sc[j].pct {
+			return sc[i].pct > sc[j].pct
+		}
+		return sc[i].idx < sc[j].idx
+	})
+	out := make([]Item, len(items))
+	for i, s := range sc {
+		out[i] = s.it
+	}
+	return out
 }
