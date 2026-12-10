@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/blackdragon/blackdragon/db"
@@ -56,11 +57,11 @@ func goalCriteria(n *db.Node) []string {
 }
 
 // capabilityGoalTerms are the phrases that mean a goal demands a real
-// high-impact outcome, not a yes/no existence check. Kept to outcome terms;
-// broad words like "administrator" are excluded because they appear in recon
-// goals too.
+// high-impact outcome, not a yes/no existence check. Multi-character phrases are
+// matched as substrings; the short token "rce" is matched on a word boundary
+// (capabilityGoalWordRe) so "resource"/"source"/"commerce" do not trip it.
 var capabilityGoalTerms = []string{
-	"rce", "remote code execution", "command execution", "code execution",
+	"remote code execution", "command execution", "code execution",
 	"getshell", "get a shell", "webshell", "reverse shell", "bounce shell",
 	"control of", "take over", "domain admin", "domain administrator",
 	"root权限", "root access", "root on", "administrator privileges",
@@ -69,6 +70,9 @@ var capabilityGoalTerms = []string{
 	"high-risk data", "unauthorized access", "unauthorized disclosure",
 	"敏感信息泄露", "提权", "控制权",
 }
+
+// capabilityGoalWordRe matches short capability tokens as whole words only.
+var capabilityGoalWordRe = regexp.MustCompile(`\brce\b`)
 
 // capabilityGoalNegativePhrases mark a goal as "confirm whether X exists" rather
 // than "obtain X". Such goals may be proved by a negative fact; they are exempt
@@ -96,7 +100,8 @@ func goalRequiresCapabilityEvidence(text string) bool {
 			return true
 		}
 	}
-	return false
+	// Short tokens matched on a word boundary, so "resource"/"source" don't count.
+	return capabilityGoalWordRe.MatchString(t)
 }
 
 // goalText extracts the human-readable text from a goal node payload.

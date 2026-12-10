@@ -74,3 +74,20 @@ func TestUDPOnlyPortsNotReachedByTCPClient(t *testing.T) {
 		t.Error("an HTTP client toward a UDP-only OT port must not be refused")
 	}
 }
+
+// Regression: the guard must not refuse ordinary host-mode commands that merely
+// mention an OT-port-shaped number as data (a sed replacement, a duration, a
+// config value). Only a real byte-emission destination is refused.
+func TestNoFalsePositiveOnPortShapedData(t *testing.T) {
+	allowed := []string{
+		"sed 's/x/502/' file",
+		"echo 'timeout:502ms'",
+		"grep 'version:4840' log",
+		"awk '{print $102}' file",
+	}
+	for _, cmd := range allowed {
+		if d := Classify(cmd); d.Refused {
+			t.Errorf("classify(%q) refused (%s); it is data, not an emission", cmd, d.Reason)
+		}
+	}
+}

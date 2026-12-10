@@ -49,11 +49,62 @@ var urlDefaultPort = map[string]int{
 
 var (
 	urlRe     = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*)://(?:[^@/\s]*@)?(\[[0-9a-f:.]+\]|[^:/\s?#]+)(?::(\d{1,5}))?`)
-	colonPort = regexp.MustCompile(`:([0-9]{1,5})(?:[^0-9]|$)`)
+	colonPort = regexp.MustCompile(`:([0-9]{1,5})(?:[^0-9A-Za-z]|$)`)
 	devTCP    = regexp.MustCompile(`/dev/(tcp|udp)/[^/\s]+/(\d{1,5})`)
 	portOptRe = regexp.MustCompile(`(?i)(?:^|\s)(?:-p|--port|-port|--ports|-ports|--dport|--dst-port)\s*[= ]?\s*([0-9,\-]{1,32})\b`)
 	portLit   = regexp.MustCompile(`(?:^|[^0-9A-Za-z_.\-$])(502|102|44818|20000|2404|47808|3671|4840|3496[234]|13400|29536|30490|15118|740[01]|1911|4911)(?:[^0-9A-Za-z_.\-]|$)`)
 )
+
+// hasDestinationIntent reports whether the command looks like it names a network
+// destination (a connect-style tool, a host:port form, a URL, a /dev/tcp redirect,
+// or a shell variable in a host position). Only then does an unattributed OT-port
+// literal indicate a real, unanalysable emission worth failing closed on.
+func hasDestinationIntent(cmd string) bool {
+	low := strings.ToLower(cmd)
+	for _, word := range []string{"connect", "nc ", "ncat", "netcat", "telnet", "socat", "curl ", "wget ",
+		"ssh ", "scp ", "rsync ", "mysql ", "psql ", "redis-cli", "/dev/tcp", "/dev/udp", "http://", "https://", "://"} {
+		if strings.Contains(low, word) {
+			return true
+		}
+	}
+	// A shell variable or command substitution in a host position is unanalysable.
+	if strings.ContainsAny(cmd, "$`") {
+		return true
+	}
+	return false
+}
+
+// hostLikePrefix reports whether the token immediately before the colon at index
+// colon looks like a host or proto tag, not an arbitrary word. A host has a dot,
+// is an IP/CIDR, is bracketed, or is a known proto tag (tcp/udp/opc.tcp/etc.). This
+// lets `10.0.0.5:502`, `[::1]:502`, `TCP:host:502` be treated as destinations while
+// `version:4840` / `timeout:502` are not.
+func hostLikePrefix(s string, colon int) bool {
+	// Walk back over the token chars before the colon.
+	j := colon
+	for j > 0 && isHostTokByte(s[j-1]) {
+		j--
+	}
+	tok := s[j:colon]
+	if tok == "" {
+		return false
+	}
+	low := strings.ToLower(tok)
+	switch low {
+	case "tcp", "udp", "http", "https", "telnet", "opc.tcp", "modbus", "s7", "dnp3":
+		return true
+	}
+	// A dotted host, an IP, or a bracketed literal.
+	if strings.ContainsAny(tok, ".") || strings.HasPrefix(tok, "[") {
+		return true
+	}
+	return false
+}
+
+func isHostTokByte(b byte) bool {
+	return b == '.' || b == '[' || b == ']' || b == ':' ||
+		(b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
 
 // rawClients are tools whose positional argument is host then port (no scheme).
 var rawClients = map[string]bool{"nc": true, "ncat": true, "netcat": true, "telnet": true, "socat": true}
@@ -123,11 +174,15 @@ func Classify(cmd string) Decision {
 		}
 	}
 
-	// 4) Any ":port" occurrence (covers host:port, proto:host:port like socat
-	// TCP:h:p, ssh -L, curl --connect-to). Scan every colon-port, judge each, so a
-	// leading proto tag does not hide the real port.
-	for _, m := range colonPort.FindAllStringSubmatch(cmd, -1) {
-		port, _ := strconv.Atoi(m[1])
+	// 4) A ":port" that follows a HOST-like token (an IP, a dotted name, a bracket,
+	// or a proto tag like TCP:) is a destination; a ":port" after an arbitrary word
+	// (a config key "version:4840") is data. Only destination forms are judged, so
+	// `grep 'version:4840'` passes while `socat TCP:h:p` and `curl h:502` are caught.
+	for _, loc := range colonPort.FindAllStringSubmatchIndex(cmd, -1) {
+		if !hostLikePrefix(cmd, loc[0]) {
+			continue
+		}
+		port, _ := strconv.Atoi(cmd[loc[2]:loc[3]])
 		if d, refuse := judge(port, udpFlag, typed, ""); refuse {
 			return d
 		}
@@ -144,21 +199,21 @@ func Classify(cmd string) Decision {
 		}
 	}
 
-	// 6) Fail closed: an OT port literal anywhere we could not attribute to a
-	// permitted destination. If the command references an OT port and we have not
-	// already allowed it via a typed client / discovery above, refuse.
-	if strings.ContainsAny(cmd, "'\"") {
+	// 6) Fail closed ONLY when the command both references an OT-port literal AND
+	// carries a destination-indicating token whose address we could not resolve (a
+	// variable, an unparsed host). A port number that is merely data (a sed
+	// replacement, a duration "502ms", a config value) is not an emission and must
+	// pass. The earlier passes already catch a literal in a real destination.
+	if hasDestinationIntent(cmd) {
 		for _, m := range portLit.FindAllStringSubmatch(cmd, -1) {
 			port, _ := strconv.Atoi(m[1])
 			if otPorts[port] == "" {
 				continue
 			}
-			// A typed IT client toward a shared/UDP-only port is fine (judged above
-			// only when a URL/option carried the port); here refuse the rest.
 			if typed && (sharedITPorts[port] || (udpOnlyPorts[port] && !udpFlag)) {
 				continue
 			}
-			return Decision{Refused: true, Reason: "command references " + otPorts[port] + " with an unanalysable destination (fail-closed)", Port: port, UDPOnly: udpOnlyPorts[port]}
+			return Decision{Refused: true, Reason: "command sends to " + otPorts[port] + " with a destination that cannot be analysed (fail-closed)", Port: port, UDPOnly: udpOnlyPorts[port]}
 		}
 	}
 
@@ -234,9 +289,6 @@ func portsOfList(v string) []int {
 			l, e1 := strconv.Atoi(lo)
 			h, e2 := strconv.Atoi(hi)
 			if e1 == nil && e2 == nil && l <= h {
-				for _, p := range otPorts {
-					_ = p
-				}
 				for p := range otPorts {
 					if p >= l && p <= h {
 						out = append(out, p)

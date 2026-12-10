@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -259,9 +260,10 @@ func locationFor(f SARIFFinding) (SARIFLocation, bool) {
 
 func fingerprint(f SARIFFinding, synthetic bool) string {
 	h := sha256.New()
-	h.Write([]byte(f.VulnClass))
-	h.Write([]byte{0})
-	h.Write([]byte(f.Target))
+	// Identity: id + name so two findings of the same class (and same/empty
+	// target) never share a fingerprint — GitHub would collapse them into one
+	// alert. Class + target keep it stable across re-runs of the same finding.
+	fmt.Fprintf(h, "%d\x00%s\x00%s\x00%s", f.ID, f.Name, f.VulnClass, f.Target)
 	if synthetic {
 		h.Write([]byte{1})
 	}

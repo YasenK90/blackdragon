@@ -213,3 +213,19 @@ func TestProveGoalRequiresPerCriterionProofs(t *testing.T) {
 		t.Fatalf("proofs not persisted on the goal: %v", p)
 	}
 }
+
+// Regression: a bare "rce" substring matched in ordinary words (resource, source,
+// commerce) must NOT make a recon goal a capability goal — that would falsely
+// require high/critical evidence and could block legitimate tasks.
+func TestCapabilityMatcherNoSubstringFalsePositive(t *testing.T) {
+	recon := []string{
+		"review the resource inventory of the target",
+		"enumerate the source code repositories",
+		"assess commerce endpoints",
+	}
+	for _, s := range recon {
+		if goalRequiresCapabilityEvidence(s) {
+			t.Errorf("%q is recon but matched a capability term (substring false positive)", s)
+		}
+	}
+}
