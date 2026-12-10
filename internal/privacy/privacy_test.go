@@ -80,3 +80,40 @@ func TestNoPlaceholderAroundPlaceholder(t *testing.T) {
 		t.Fatalf("re-tokenizing minted multiple URL placeholders: %q", r)
 	}
 }
+
+func TestTokenizeIPv6(t *testing.T) {
+	v := NewVault(DefaultCategories)
+	// A private IPv6 target (fc00::/7, fe80::/10) must be tokenized; loopback ::1 must not.
+	for _, ip := range []string{"fd00::1", "fe80::1", "2001:db8::1"} {
+		out := v.Tokenize("target " + ip + " now")
+		if strings.Contains(out, ip) {
+			t.Errorf("IPv6 %q not tokenized: %q", ip, out)
+		}
+	}
+	if out := v.Tokenize("loopback ::1"); !strings.Contains(out, "::1") {
+		t.Errorf("IPv6 loopback must NOT be tokenized, got %q", out)
+	}
+}
+
+func TestTokenizeCIDRWhole(t *testing.T) {
+	v := NewVault(DefaultCategories)
+	// A CIDR must be tokenized as a WHOLE (rehydrating to the full 10.0.0.0/8), not
+	// as its IP prefix with the /8 left dangling.
+	out := v.Tokenize("scope 10.0.0.0/8 here")
+	if strings.Contains(out, "10.0.0.0") {
+		t.Fatalf("CIDR IP not tokenized: %q", out)
+	}
+	// Rehydrating the placeholder must yield the whole CIDR, not corrupt it.
+	ph := ""
+	for _, tok := range strings.Fields(out) {
+		if strings.HasPrefix(tok, "IP_PRIVATE_") {
+			ph = tok
+		}
+	}
+	if ph == "" {
+		t.Fatalf("no IP placeholder in %q", out)
+	}
+	if val, ok := v.Rehydrate(ph); !ok || val != "10.0.0.0/8" {
+		t.Fatalf("CIDR rehydrate = %q,%v, want 10.0.0.0/8 (whole)", val, ok)
+	}
+}

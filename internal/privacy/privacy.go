@@ -39,7 +39,11 @@ var DefaultCategories = []Category{
 var (
 	urlRe   = regexp.MustCompile(`\bhttps?://[^\s"'<>` + "`" + `|\\]+`)
 	emailRe = regexp.MustCompile(`\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b`)
-	ipv4Re  = regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b`)
+	// cidrV4Re must match BEFORE ipv4Re so an address/prefix is tokenized as a whole.
+	cidrV4Re = regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)/\d{1,2}\b`)
+	ipv4Re   = regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b`)
+	// IPv6: a run containing at least two colons (covers ::1, fe80::1, 2001:db8::1).
+	ipv6Re = regexp.MustCompile(`\[[0-9a-fA-F:]+\]|\b(?:[0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F]{0,4}\b`)
 	// host.internal style names the tokenizer treats as internal hosts.
 	hostInternalRe = regexp.MustCompile(`\b[a-z0-9][a-z0-9\-]*\.(?:internal|local|corp|lan|intra)\b`)
 	placeholderRe  = regexp.MustCompile(`\b(?:IP_PRIVATE|IP_PUBLIC|HOST_INTERNAL|DOMAIN|URL|EMAIL|PATH|USER|CRED)_\d{3,}\b`)
@@ -109,8 +113,16 @@ func (v *Vault) Tokenize(text string) string {
 		})
 	}
 	if v.on(CatIPPrivate) || v.on(CatIPPublic) {
+		// CIDR whole first (register the full value so rehydrate yields the CIDR),
+		// then plain IPv4, then IPv6.
+		out = cidrV4Re.ReplaceAllStringFunc(out, func(c string) string {
+			return v.tokenizeCIDR(c)
+		})
 		out = ipv4Re.ReplaceAllStringFunc(out, func(ip string) string {
 			return v.tokenizeIP(ip)
+		})
+		out = ipv6Re.ReplaceAllStringFunc(out, func(ip string) string {
+			return v.tokenizeIPv6(ip)
 		})
 	}
 	if v.on(CatHostInternal) {
@@ -251,4 +263,52 @@ func categoryOfPlaceholder(ph string) Category {
 		return Category(ph[:i])
 	}
 	return ""
+}
+
+// tokenizeCIDR registers the whole CIDR value, deciding the category from its IP.
+func (v *Vault) tokenizeCIDR(cidr string) string {
+	ip := cidr
+	if i := strings.IndexByte(cidr, '/'); i > 0 {
+		ip = cidr[:i]
+	}
+	cat := CatIPPublic
+	if addr := net.ParseIP(ip); addr != nil && (addr.IsPrivate() || addr.IsLoopback()) {
+		if addr.IsLoopback() {
+			return cidr // not customer data
+		}
+		cat = CatIPPrivate
+	}
+	if !v.on(cat) {
+		return cidr
+	}
+	return v.Register(cidr, cat)
+}
+
+// tokenizeIPv6 registers an IPv6 literal (brackets stripped) unless it is loopback
+// or unspecified.
+func (v *Vault) tokenizeIPv6(raw string) string {
+	ip := strings.Trim(raw, "[]")
+	ip = strings.TrimSuffix(ip, "%") // strip a zone like fe80::1%eth0
+	if i := strings.IndexByte(ip, '%'); i > 0 {
+		ip = ip[:i]
+	}
+	addr := net.ParseIP(ip)
+	if addr == nil {
+		return raw
+	}
+	if addr.IsLoopback() || addr.IsUnspecified() {
+		return raw // ::1 / :: are not customer data
+	}
+	cat := CatIPPublic
+	if addr.IsPrivate() || addr.IsLinkLocalUnicast() {
+		cat = CatIPPrivate
+	}
+	if !v.on(cat) {
+		return raw
+	}
+	ph := v.Register(ip, cat)
+	if strings.HasPrefix(raw, "[") {
+		return "[" + ph + "]"
+	}
+	return ph
 }
