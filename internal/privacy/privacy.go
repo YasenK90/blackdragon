@@ -159,3 +159,96 @@ func (v *Vault) RegisterCredentials(text string) string {
 func (v *Vault) on(c Category) bool { return v.cats[c] }
 
 func canon(u string) string { return strings.TrimRight(u, ".,;)") }
+
+// Held is a placeholder withheld from rehydration because its position is an
+// exfiltration sink.
+type Held struct {
+	Placeholder string
+	Category    Category
+	Reason      string
+}
+
+// dataSinkRe matches a data-sending flag whose argument is a request body.
+var dataSinkRe = regexp.MustCompile(`(?i)(?:^|\s)(?:-d|--data|--data-binary|--data-raw|-F|--form|--form-string)(?:\s+|=)`)
+
+// RehydrateForCommand rehydrates placeholders in a shell command, EXCEPT those
+// whose position is an exfiltration sink. The default DEGRADE policy leaves the
+// placeholder in place (the command still runs); the returned Held list names what
+// was withheld. A secret (CRED) in a data-sending body toward a host is the sink.
+func (v *Vault) RehydrateForCommand(cmd string) (string, []Held) {
+	var held []Held
+	// Split the command into the data-sink span (from a -d/-F flag to the end of its
+	// quoted argument) and everything else. A CRED placeholder inside a data span is
+	// withheld; everything else rehydrates.
+	sinkSpans := dataSpans(cmd)
+
+	out := placeholderRe.ReplaceAllStringFunc(cmd, func(ph string) string {
+		val, ok := v.Rehydrate(ph)
+		if !ok {
+			return ph
+		} else {
+			_ = val
+		}
+		cat := categoryOfPlaceholder(ph)
+		if cat == CatCred && inSpans(cmd, ph, sinkSpans) {
+			held = append(held, Held{Placeholder: ph, Category: cat, Reason: "secret in a data-sending body (exfiltration sink)"})
+			return ph // DEGRADE: leave the meaningless placeholder
+		}
+		return val
+	})
+	return out, held
+}
+
+// dataSpans returns [start,end) byte ranges of command spans that begin at a
+// data-sending flag (a request body argument).
+func dataSpans(cmd string) [][2]int {
+	var spans [][2]int
+	for _, m := range dataSinkRe.FindAllStringIndex(cmd, -1) {
+		start := m[0]
+		// Extend to the end of the following quoted token or whitespace-bounded arg.
+		rest := cmd[m[1]:]
+		end := m[1] + spanLen(rest)
+		spans = append(spans, [2]int{start, end})
+	}
+	return spans
+}
+
+// spanLen returns the length of the argument token at the start of s, honouring a
+// leading quote.
+func spanLen(s string) int {
+	if s == "" {
+		return 0
+	}
+	if q := s[0]; q == '\'' || q == '"' {
+		if i := strings.IndexByte(s[1:], q); i >= 0 {
+			return i + 2
+		}
+		return len(s)
+	}
+	for i, r := range s {
+		if r == ' ' || r == '\t' {
+			return i
+		}
+	}
+	return len(s)
+}
+
+func inSpans(cmd, ph string, spans [][2]int) bool {
+	idx := strings.Index(cmd, ph)
+	if idx < 0 {
+		return false
+	}
+	for _, sp := range spans {
+		if idx >= sp[0] && idx < sp[1] {
+			return true
+		}
+	}
+	return false
+}
+
+func categoryOfPlaceholder(ph string) Category {
+	if i := strings.LastIndex(ph, "_"); i > 0 {
+		return Category(ph[:i])
+	}
+	return ""
+}
