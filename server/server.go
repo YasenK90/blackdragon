@@ -66,6 +66,11 @@ type Server struct {
 	enrichMu   sync.Mutex
 	enrichJobs map[int64]*enrichJob
 
+	// httpStats is the bounded-label request metrics sink the /api/metrics handler
+	// reads (server/httpmetrics.go). Created lazily by httpMetricsFor.
+	httpStatsOnce sync.Once
+	httpStats     *httpMetrics
+
 	scrubSecrets bool // drop ARTEX_PG_DSN and the API keys from the environment once read (binary only)
 
 	execPriv      ExecPrivilege // identity agent processes run under; zero keeps the server's own
@@ -1196,7 +1201,9 @@ func (s *Server) handlerFor(mux *apiMux) http.Handler {
 		securedAPI.ServeHTTP(w, r)
 	})
 	root := http.NewServeMux()
-	root.Handle("/api/", api)
+	// Wrap the API in the bounded-label request-metrics middleware (counts only;
+	// it never changes the response — see server/httpmetrics.go).
+	root.Handle("/api/", s.httpMetricsFor().wrap(api))
 	webui := s.webuiHandler()
 	root.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// Document-only headers; the shared ones come from securityHeaders.
