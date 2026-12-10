@@ -12,10 +12,16 @@ import (
 	"time"
 
 	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/internal/supervisor"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
 	actool "github.com/Autumn-27/norma/tool"
 )
+
+// ObserveStall, when set, receives a planner stall for the supervisor's recovery-
+// case state machine. Nil (default) is a no-op, so planner behaviour is unchanged
+// when no supervisor is configured.
+var ObserveStall func(kind supervisor.FailureKind, evidence string)
 
 type planningWait struct {
 	IDs    []int64 `json:"prerequisite_ids"`
@@ -234,6 +240,17 @@ func (p *Planner) checkPlanningProgress(ctx context.Context, ts *db.ExplorationS
 	}
 	if refused {
 		detail = "provider refused the request; do not automatically retry. " + detail
+	}
+	// Supervisor seam: surface the stall to a recovery-case state machine, if one is
+	// wired. A provider refusal is a PolicyRefusal (never repaired by swapping to a
+	// more permissive runtime); anything else is an Operational stall. nil = no-op, so
+	// planner behaviour is unchanged when no supervisor is configured.
+	if ObserveStall != nil {
+		kind := supervisor.Operational
+		if refused {
+			kind = supervisor.PolicyRefusal
+		}
+		ObserveStall(kind, detail)
 	}
 	return &PlanningNoProgressError{Detail: detail, Retryable: !refused && terminal == harness.ReasonCompleted && after.OpenGoals > 0}
 }
