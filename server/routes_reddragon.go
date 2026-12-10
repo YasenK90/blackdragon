@@ -17,6 +17,8 @@ func (s *Server) registerRedDragonRoutes(mux *apiMux) {
 	s.handle(mux, "GET /api/exploration/findings/{id}/enrichment", perm.Authenticated, s.findingEnrichmentGet)
 	s.handle(mux, "PATCH /api/exploration/findings/{id}/enrichment", perm.Authenticated, s.findingEnrichmentPatch)
 	s.handle(mux, "POST /api/exploration/findings/{id}/enrich", perm.Authenticated, s.findingEnrich)
+	// Remediation draft (deferred-B): a proven finding → a PR draft, gated by Remediable.
+	s.handle(mux, "POST /api/exploration/findings/{id}/remediation", perm.Authenticated, s.remediationDraftHandler)
 	s.handle(mux, "GET /api/exploration/findings/{id}/enrich/status", perm.Authenticated, s.findingEnrichStatus)
 
 	// --- Finding evidence screenshots (Phase 2B) ---

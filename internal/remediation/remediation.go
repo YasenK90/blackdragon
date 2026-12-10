@@ -111,3 +111,19 @@ func classSlug(class string) string {
 	}
 	return s
 }
+
+// Remediable is the gate: a finding may be remediated only when it is confirmed
+// and carries reproduction evidence (the same proof the deliverable exit gate
+// requires). It returns a named refusal otherwise. The caller runs this BEFORE
+// Plan or any push.
+func Remediable(f Finding) error {
+	switch strings.ToLower(strings.TrimSpace(f.Status)) {
+	case "confirmed", "resolved", "fixed":
+	default:
+		return fmt.Errorf("remediation refused: finding #%d is %q, not a confirmed vulnerability", f.ID, firstNonEmpty(f.Status, "unconfirmed"))
+	}
+	if len(f.Evidence) == 0 {
+		return fmt.Errorf("remediation refused: finding #%d is confirmed but has no reproduction evidence to justify a fix", f.ID)
+	}
+	return nil
+}
