@@ -39,3 +39,13 @@ func TestRenderMetricsEmptyIsValid(t *testing.T) {
 		t.Fatal("Prometheus text must end with a newline")
 	}
 }
+
+// The /api/metrics renderer exposes the request counters from the middleware.
+func TestRenderMetricsHTTPRequests(t *testing.T) {
+	out := renderMetrics(metricsCounts{
+		HTTPRequests: map[string]int{`method="GET",route="tasks",status="200"`: 3},
+	})
+	if !strings.Contains(out, `blackdragon_http_requests_total{method="GET",route="tasks",status="200"} 3`) {
+		t.Fatalf("missing http request metric:\n%s", out)
+	}
+}

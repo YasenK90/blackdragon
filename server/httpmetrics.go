@@ -159,3 +159,14 @@ func (s *Server) httpMetricsFor() *httpMetrics {
 	s.httpStatsOnce.Do(func() { s.httpStats = newHTTPMetrics() })
 	return s.httpStats
 }
+
+// labelCounts returns the counters as pre-formatted Prometheus label sets
+// (method="..",route="..",status="..") -> count, for the metrics renderer.
+func (h *httpMetrics) labelCounts() map[string]int {
+	series, _ := h.snapshot()
+	out := make(map[string]int, len(series))
+	for _, s := range series {
+		out[`method="`+s.method+`",route="`+s.class+`",status="`+s.status+`"`] = int(s.count)
+	}
+	return out
+}

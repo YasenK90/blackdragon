@@ -15,7 +15,10 @@ type metricsCounts struct {
 	TasksTotal         int
 	TasksByStatus      map[string]int
 	FindingsBySeverity map[string]int
-	UptimeSeconds      int64
+	// HTTPRequests holds pre-formatted label sets (method=..,route=..,status=..) ->
+	// count, from the bounded-label request middleware (server/httpmetrics.go).
+	HTTPRequests  map[string]int
+	UptimeSeconds int64
 }
 
 // renderMetrics produces Prometheus text exposition format (text/plain;
@@ -43,6 +46,19 @@ func renderMetrics(c metricsCounts) string {
 	writeGauge("blackdragon_tasks_total", "Total tasks.", c.TasksTotal)
 	writeLabeled("blackdragon_tasks_by_status", "Tasks by status.", "status", c.TasksByStatus)
 	writeLabeled("blackdragon_findings_by_severity", "Findings by severity.", "severity", c.FindingsBySeverity)
+	// Request counters: keys are already full label sets (method=..,route=..,status=..).
+	if len(c.HTTPRequests) > 0 {
+		fmt.Fprintf(&b, "# HELP blackdragon_http_requests_total Total API requests handled.\n")
+		fmt.Fprintf(&b, "# TYPE blackdragon_http_requests_total counter\n")
+		keys := make([]string, 0, len(c.HTTPRequests))
+		for k := range c.HTTPRequests {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			fmt.Fprintf(&b, "blackdragon_http_requests_total{%s} %d\n", k, c.HTTPRequests[k])
+		}
+	}
 	writeGauge("blackdragon_uptime_seconds", "Process uptime in seconds.", int(c.UptimeSeconds))
 	return b.String()
 }
@@ -53,6 +69,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	c := metricsCounts{
 		TasksByStatus:      map[string]int{},
 		FindingsBySeverity: map[string]int{},
+		HTTPRequests:       s.httpMetricsFor().labelCounts(),
 		UptimeSeconds:      int64(time.Since(processStart).Seconds()),
 	}
 	if s.m != nil && s.m.pg != nil {
