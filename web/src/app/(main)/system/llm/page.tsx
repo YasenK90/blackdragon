@@ -36,7 +36,7 @@ import {
   openAICompatiblePresetSelected,
 } from "@/lib/openai-compatible";
 import { setVisibleInterval } from "@/lib/polling";
-import type { LLMPoolMember, LLMPoolStatus, LLMProfile } from "@/lib/types";
+import type { LLMPoolMember, LLMPoolStatus, LLMProfile, LLMProfileKey } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_components/retry";
@@ -1019,6 +1019,8 @@ function ProfileSheet({
           <ProfileRetryFields value={retry} onChange={(r) => setField({ retry: r })} />
         </div>
 
+        {profileId != null && <ProfileKeysPanel profileId={profileId} />}
+
         <div className="flex gap-2 border-t px-4 py-3">
           <Button variant="outline" onClick={testConnection} disabled={testing}>
             {testing ? <Loader2Icon className="animate-spin" /> : <PlugZapIcon />}
@@ -1243,6 +1245,137 @@ export default function LLMPage() {
 
       <ProfileSheet profile={editing} open={editOpen} onOpenChange={setEditOpen} onSaved={() => void load()} />
       <PoolSheet open={poolOpen} onOpenChange={setPoolOpen} pool={pool} onReload={loadPool} />
+    </div>
+  );
+}
+
+const PROFILE_STRATEGIES = ["sequential", "round-robin", "weighted", "least-used", "cost-aware"] as const;
+
+// ProfileKeysPanel manages a profile's credential pool (N API keys) and its routing
+// strategy. Keys are shown only as masked hints; the raw value is never returned.
+function ProfileKeysPanel({ profileId }: { profileId: number }) {
+  const id = String(profileId);
+  const [keys, setKeys] = React.useState<LLMProfileKey[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [apiKey, setApiKey] = React.useState("");
+  const [label, setLabel] = React.useState("");
+  const [strategy, setStrategy] = React.useState<string>("sequential");
+  const [busy, setBusy] = React.useState(false);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      setKeys(await api.llmProfileKeys(id));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const add = async () => {
+    if (!apiKey.trim()) return;
+    setBusy(true);
+    try {
+      await api.addLLMProfileKey(id, { label: label.trim() || undefined, api_key: apiKey.trim() });
+      setApiKey("");
+      setLabel("");
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (kid: number) => {
+    setBusy(true);
+    try {
+      await api.deleteLLMProfileKey(id, kid);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveStrategy = async (s: string) => {
+    setStrategy(s);
+    try {
+      await api.setLLMProfileStrategy(id, s);
+      toast.success(t("Strategy set to {s}", { s }));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3 border-t px-4 py-4">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium">{t("API key pool")}</span>
+        <Badge variant="outline">{keys.length}</Badge>
+      </div>
+      {loading ? (
+        <span className="text-xs text-muted-foreground">{t("Loading…")}</span>
+      ) : keys.length === 0 ? (
+        <span className="text-xs text-muted-foreground">{t("No keys yet — add one below.")}</span>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {keys.map((k) => (
+            <li key={k.id} className="flex items-center justify-between gap-2 rounded border px-2 py-1 text-xs">
+              <span className="truncate">
+                <span className="font-medium">{k.label}</span>{" "}
+                <span className="font-mono text-muted-foreground">{k.api_key_hint}</span>
+                {!k.enabled && (
+                  <Badge variant="outline" className="ml-1">
+                    {t("off")}
+                  </Badge>
+                )}
+              </span>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(k.id)}>
+                {t("Remove")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <Input
+          placeholder={t("label (e.g. main)")}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          className="w-32"
+        />
+        <Input
+          placeholder={t("api key")}
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          type="password"
+          className="flex-1"
+        />
+        <Button size="sm" disabled={busy || !apiKey.trim()} onClick={() => void add()}>
+          {t("Add key")}
+        </Button>
+      </div>
+      <div className="flex items-center gap-2">
+        <Label className="text-xs">{t("Routing strategy")}</Label>
+        <select
+          className="rounded border bg-background px-2 py-1 text-xs"
+          value={strategy}
+          onChange={(e) => void saveStrategy(e.target.value)}
+        >
+          {PROFILE_STRATEGIES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }
