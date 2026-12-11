@@ -53,9 +53,16 @@ services:
   grafana:
     image: grafana/grafana:11.4.0
     environment:
+      # Local-only console. Anonymous off; a default admin password so first-run
+      # completes non-interactively (change it before exposing the host). Not
+      # GF_SECURITY_ADMIN_PASSWORD only — anonymous stays disabled.
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-blackdragon}
+      GF_SERVER_ROOT_URL: "http://127.0.0.1:3000"
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
     networks:
@@ -68,3 +75,6 @@ services:
 networks:
   obs:
     driver: bridge
+
+volumes:
+  grafana-data:
