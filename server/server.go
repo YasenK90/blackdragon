@@ -1128,6 +1128,11 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/llm/profiles", perm.Authenticated, s.pgSaveProfile)
 	s.handle(mux, "DELETE /api/llm/profiles/{id}", perm.Authenticated, s.pgDeleteProfile)
 	s.handle(mux, "POST /api/llm/profiles/active", perm.Authenticated, s.pgActivateProfile)
+	// Credential pool (N keys per profile) + routing strategy.
+	s.handle(mux, "GET /api/llm/profiles/{id}/keys", perm.Authenticated, s.llmProfileKeysList)
+	s.handle(mux, "POST /api/llm/profiles/{id}/keys", perm.Authenticated, s.llmProfileKeyAdd)
+	s.handle(mux, "DELETE /api/llm/profiles/{id}/keys/{kid}", perm.Authenticated, s.llmProfileKeyDelete)
+	s.handle(mux, "POST /api/llm/profiles/{id}/strategy", perm.Authenticated, s.llmProfileStrategy)
 	s.handle(mux, "GET /api/llm/retry-policy", perm.Authenticated, s.pgGetLLMRetryPolicy)
 	s.handle(mux, "POST /api/llm/retry-policy", perm.Authenticated, s.pgSaveLLMRetryPolicy)
 	s.handle(mux, "GET /api/llm/pool", perm.Authenticated, s.pgLLMPoolStatus)
