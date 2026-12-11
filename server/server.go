@@ -268,6 +268,11 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		b := s.agentsForTask(t)
 		return b.pl, b.wk
 	})
+	// Live verification wedge: score every recorded finding (and, when a reviewer
+	// profile is bound, get an independent verdict) through verify.Chain. This wires
+	// the Phase-1 wedge that the tests pin into the actual finding path; the verdict
+	// is logged so a finding's evidence strength is visible at runtime.
+	s.wireVerificationWedge()
 	// Global readiness (Ready()/llm_configured): a global active LLM provider is
 	// installed. Task-level runnability is separate (ReadyFor → the resolver above).
 	s.engine.SetReadiness(func() bool {

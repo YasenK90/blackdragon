@@ -263,3 +263,22 @@ Large-graph planning contract:
 - If all remaining steps depend on a real prerequisite, explain why no independent step is available. Waiting never proves completion. Do not mark an unmet goal done to end a round.
 - Record incomplete work with checkpoint, and externally blocked work with evidence and revisit_condition. Budget exhaustion is incomplete work, not a negative result. The planner dispatches remaining execution through add_intent.
 `
+
+// FindingObservation is the minimal view of a just-recorded finding handed to the
+// verification wedge (evidence score + independent review). Populated by
+// report_finding; deliberately omits the DB row so the seam stays decoupled.
+type FindingObservation struct {
+	ID           int64
+	NodeID       int64
+	Severity     string
+	Status       string
+	Claim        string
+	HasTraffic   bool // evidence is a server-verified bound traffic_ref
+	HasReadback  bool // the finding claims a demonstrated effect, not just a trigger
+	Capability   bool // the goal demanded a capability outcome (active exploitation)
+}
+
+// ObserveFinding, when set, receives every recorded finding so the live
+// verification wedge can score it and (optionally) review it. Nil = no-op: the
+// recording path behaves exactly as before when no wedge is wired.
+var ObserveFinding func(FindingObservation)

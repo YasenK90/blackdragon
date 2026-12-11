@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/blackdragon/blackdragon/db"
-	"github.com/blackdragon/blackdragon/intercept"
 	acperm "github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
+	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/intercept"
 )
 
 // compactIntents distills intents to {id, summary, state, asset_ids, parents,
@@ -1962,6 +1962,17 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			} else {
 				result.EvidenceNote = ignoredHintNote
 			}
+		}
+		// Verification wedge seam: hand the recorded finding to the live scorer/
+		// reviewer when one is wired (nil = no-op, unchanged behavior).
+		if ObserveFinding != nil {
+			ObserveFinding(FindingObservation{
+				ID: recorded.FindingID, NodeID: recorded.NodeID,
+				Severity: input.Severity, Status: "confirmed",
+				Claim:      input.Summary,
+				HasTraffic: result.EvidenceStatus == "bound",
+				Capability: goalRequiresCapabilityEvidence(input.Summary),
+			})
 		}
 		raw, _ := json.Marshal(result)
 		return actool.Text(fmt.Sprintf("finding recorded: %d\n%s", recorded.NodeID, raw)), nil
