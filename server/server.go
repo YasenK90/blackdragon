@@ -72,6 +72,9 @@ type Server struct {
 	httpStatsOnce sync.Once
 	httpStats     *httpMetrics
 
+	// supervisorSink turns planner stalls into recovery cases (ObserveStall seam).
+	supervisorSink *supervisorSink
+
 	scrubSecrets bool // drop ARTEX_PG_DSN and the API keys from the environment once read (binary only)
 
 	execPriv      ExecPrivilege // identity agent processes run under; zero keeps the server's own
@@ -273,6 +276,10 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// the Phase-1 wedge that the tests pin into the actual finding path; the verdict
 	// is logged so a finding's evidence strength is visible at runtime.
 	s.wireVerificationWedge()
+	// Supervisor: turn planner stalls into recovery cases (ObserveStall seam), so a
+	// stalled task is escalated — repeated stalls without new evidence reach Blocked
+	// for a human rather than looping silently.
+	s.wireSupervisor()
 	// Global readiness (Ready()/llm_configured): a global active LLM provider is
 	// installed. Task-level runnability is separate (ReadyFor → the resolver above).
 	s.engine.SetReadiness(func() bool {
