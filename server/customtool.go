@@ -21,6 +21,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Autumn-27/norma/permission"
+	actool "github.com/Autumn-27/norma/tool"
 	"github.com/blackdragon/blackdragon/agent"
 	"github.com/blackdragon/blackdragon/config"
 	"github.com/blackdragon/blackdragon/db"
@@ -29,8 +31,6 @@ import (
 	"github.com/blackdragon/blackdragon/intercept"
 	"github.com/blackdragon/blackdragon/notify"
 	"github.com/blackdragon/blackdragon/sandbox"
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
 )
 
 // This file implements the custom tool executor (docs/custom-tool-design.md). tools rows
@@ -988,7 +988,7 @@ func sandboxHTTPTransport(tr *http.Transport, policy func(context.Context) *sand
 // a gated scope connects through the pinned dialer, to addresses a pin covers;
 // so does the tool's own proxy outside required mode.
 func (s *Server) httpToolTransport(ctx context.Context, key string, spec httpExec) *http.Transport {
-	if tr := s.httpProxyTransport(spec); tr != nil {
+	if tr := s.httpProxyTransport(ctx, spec); tr != nil {
 		if intercept.GateOn(ctx) && !agent.SandboxRequired() && s.toolOwnProxy(spec) != "" {
 			// The proxy hop is direct: the dial resolves and pins its addresses,
 			// so a proxy name that later answers another address is refused.
@@ -1015,7 +1015,7 @@ func (s *Server) httpToolTransport(ctx context.Context, key string, spec httpExe
 
 // httpProxyTransport builds a Transport for the http tool's proxy config, or nil
 // (direct). use_recording_proxy routes through the recording proxy + trusts its CA.
-func (s *Server) httpProxyTransport(spec httpExec) *http.Transport {
+func (s *Server) httpProxyTransport(ctx context.Context, spec httpExec) *http.Transport {
 	proxyStr := proxyURLString(spec.Proxy)
 	var caFile string
 	if spec.UseRecordingProxy {
@@ -1025,6 +1025,11 @@ func (s *Server) httpProxyTransport(spec httpExec) *http.Transport {
 		} else if addr := proxyURLString(s.m.GlobalProxy()); addr != "" {
 			proxyStr = addr
 		}
+	}
+	// No explicit/recording/global proxy: fall back to the task's STICKY pool proxy
+	// (per-task egress identity when a proxy pool is configured).
+	if proxyStr == "" {
+		proxyStr = s.taskProxyForCtx(ctx)
 	}
 	if proxyStr == "" {
 		return nil

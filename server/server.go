@@ -75,6 +75,9 @@ type Server struct {
 	// supervisorSink turns planner stalls into recovery cases (ObserveStall seam).
 	supervisorSink *supervisorSink
 
+	// taskProxies holds the sticky task->proxy_pool pin (per-task egress identity).
+	taskProxies *taskProxySticky
+
 	scrubSecrets bool // drop ARTEX_PG_DSN and the API keys from the environment once read (binary only)
 
 	execPriv      ExecPrivilege // identity agent processes run under; zero keeps the server's own
