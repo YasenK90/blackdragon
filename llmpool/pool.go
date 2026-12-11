@@ -33,6 +33,18 @@ type Member struct {
 	// WindowTokens is the profile's context window in tokens. A member whose
 	// window can't hold the request is skipped rather than made to fail on it.
 	WindowTokens int
+	// KeyID is the credential-pool key this member serves with (llm_profile_keys.id;
+	// 0 for a single-key/legacy profile). Several members share one profile ID but
+	// differ by KeyID, so a 401 on one key trips only that member's breaker.
+	KeyID int64
+	// Strategy is the profile's routing strategy; the head of an equal-Rank group
+	// decides it (a group of keys of one profile all carry the same strategy).
+	Strategy Strategy
+	// Weight is the key's weight for Weighted routing (>=1).
+	Weight int
+	// PricePerMIn/Out are the profile's per-million token prices (for CostAware).
+	PricePerMIn  float64
+	PricePerMOut float64
 	Prov         llm.Provider
 }
 
@@ -183,9 +195,11 @@ func (p *Pool) order(req llm.CompletionRequest) []*Member {
 	return rotateGroups(open, p.rr.Add(1)-1)
 }
 
-// rotateGroups rotates each run of equal-ranked members by n, so profiles sharing
-// a priority take turns going first (free load-spreading across duplicate keys).
-// The chain head has its own Rank and always stays at the front.
+// rotateGroups rotates each run of equal-ranked members. Within a group that
+// carries a routing Strategy (a profile's key pool), the strategy decides the
+// order; a group with no strategy (or Sequential) keeps the legacy rotate so
+// single-key profiles are byte-for-byte unchanged. The chain head (its own Rank)
+// always stays at the front.
 func rotateGroups(in []*Member, n uint64) []*Member {
 	out := make([]*Member, 0, len(in))
 	for i := 0; i < len(in); {
@@ -195,14 +209,36 @@ func rotateGroups(in []*Member, n uint64) []*Member {
 		}
 		g := in[i:j]
 		if len(g) > 1 {
-			off := int(n % uint64(len(g)))
-			for k := range g {
-				out = append(out, g[(k+off)%len(g)])
+			if strat := g[0].Strategy; strat != "" && strat != Sequential {
+				out = append(out, orderByStrategy(g, strat, n)...)
+			} else {
+				off := int(n % uint64(len(g)))
+				for k := range g {
+					out = append(out, g[(k+off)%len(g)])
+				}
 			}
 		} else {
 			out = append(out, g...)
 		}
 		i = j
+	}
+	return out
+}
+
+// orderByStrategy orders one group of same-Rank members by the strategy: the pick
+// leads, the rest follow in their existing order (so failover still walks them).
+func orderByStrategy(g []*Member, strat Strategy, n uint64) []*Member {
+	stats := Stats(g, nil)
+	pick, ok := Choose(strat, stats, 0, n)
+	if !ok || pick < 0 || pick >= len(g) {
+		return g
+	}
+	out := make([]*Member, 0, len(g))
+	out = append(out, g[pick])
+	for k := range g {
+		if k != pick {
+			out = append(out, g[k])
+		}
 	}
 	return out
 }

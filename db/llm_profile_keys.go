@@ -168,3 +168,26 @@ func maskKeyHint(apiKey string) string {
 }
 
 var _ = sql.ErrNoRows
+
+// ProfileStrategy returns a profile's routing strategy (default "sequential").
+func (d *DB) ProfileStrategy(profileID int64) string {
+	var s string
+	if err := d.QueryRow(`SELECT COALESCE(strategy,'sequential') FROM llm_profiles WHERE id=$1`, profileID).Scan(&s); err != nil {
+		return "sequential"
+	}
+	if s == "" {
+		return "sequential"
+	}
+	return s
+}
+
+// SetProfileStrategy sets a profile's routing strategy, validating the value.
+func (d *DB) SetProfileStrategy(profileID int64, strategy string) error {
+	switch strategy {
+	case "sequential", "round-robin", "weighted", "least-used", "cost-aware":
+	default:
+		return fmt.Errorf("invalid routing strategy %q", strategy)
+	}
+	_, err := d.Exec(`UPDATE llm_profiles SET strategy=$1 WHERE id=$2`, strategy, profileID)
+	return err
+}

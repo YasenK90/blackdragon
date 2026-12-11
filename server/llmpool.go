@@ -6,10 +6,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Autumn-27/norma/llm"
 	"github.com/blackdragon/blackdragon/agent"
 	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/llmpool"
-	"github.com/Autumn-27/norma/llm"
+	"github.com/blackdragon/blackdragon/llmrec"
 )
 
 // Server-side wiring for LLM pooling (failover). Design: docs/llm-polling-design.md:
@@ -259,6 +260,52 @@ func (s *Server) poolMember(p *db.LLMProfile, rank int) *llmpool.Member {
 	}
 }
 
+// poolMembersForProfile expands one profile into its chain members: one per enabled
+// credential-pool key, sharing the profile's provider cache for the base provider.
+// A profile with no pool keys (single-key/legacy) yields exactly one member with
+// the shared provider, identical to poolMember. Each keyed member carries its own
+// KeyID so a 401 on one key trips only that member's breaker.
+func (s *Server) poolMembersForProfile(p *db.LLMProfile, rank int) []*llmpool.Member {
+	shared, cfg, ok := s.providerForProfile(p.ID)
+	if !ok {
+		return nil
+	}
+	keys, _ := s.m.pg.EnabledProfileKeys(p.ID)
+	strat := llmpool.Strategy(s.m.pg.ProfileStrategy(p.ID))
+	// One key, or none -> the legacy single member (shared provider, one rate
+	// limiter). This is the byte-for-byte path when no pool keys exist.
+	if len(keys) <= 1 {
+		if m := s.poolMember(p, rank); m != nil {
+			m.Strategy = strat
+			if len(keys) == 1 {
+				m.KeyID = keys[0].ID
+				m.Weight = keys[0].Weight
+			}
+			return []*llmpool.Member{m}
+		}
+		return nil
+	}
+	// Several keys -> one member per key, each a provider built with that key when
+	// it differs from the profile's primary. The head keeps the shared provider.
+	out := make([]*llmpool.Member, 0, len(keys))
+	for i, k := range keys {
+		var prov = shared
+		if i > 0 {
+			// A secondary key on the same endpoint: build a provider with this key.
+			if kpro, kok := s.guardModelConfig(agent.ConfigFrom(p.Format, p.Model, p.BaseURL, k.APIKey, p.Proxy)).NewProvider(); kok == nil {
+				prov = llmrec.Wrap(kpro, s.m.PG(), cfg.Model, p.Name, cfg.ThinkingType, cfg.ReasoningEffort, s.m.LLMRecordEnabled)
+			}
+		}
+		out = append(out, &llmpool.Member{
+			ID: p.ID, Name: p.Name, Model: p.Model, Format: p.Format,
+			Priority: p.Priority, Active: p.IsDefault, Rank: rank,
+			WindowTokens: cfg.ContextWindowTokens(), KeyID: k.ID, Weight: k.Weight,
+			Strategy: strat, Prov: prov,
+		})
+	}
+	return out
+}
+
 // poolChain reads the failover chain from the DB. headID/headProv/headCfg describe
 // the member that must lead the chain — the globally active profile on the normal
 // path, or an explicitly bound one when bound-profile fallback is on. The head is
@@ -305,8 +352,8 @@ func (s *Server) poolChain(headID int64, headProv llm.Provider, headCfg agent.Co
 		if p.IsDefault {
 			rank = llmpool.RankActive - 1
 		}
-		if m := s.poolMember(p, rank); m != nil {
-			members = append(members, m)
+		if ms := s.poolMembersForProfile(p, rank); len(ms) > 0 {
+			members = append(members, ms...)
 		}
 	}
 	if len(members) < 2 {

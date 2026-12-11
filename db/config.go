@@ -44,6 +44,10 @@ type LLMProfile struct {
 	// usable when an agent/task binds it explicitly, it just never gets picked up
 	// as a fallback target.
 	PoolExclude bool `json:"pool_exclude"`
+	// Strategy is the credential-pool routing strategy (sequential default). Read
+	// via ProfileStrategy; not part of the big profile column lists to avoid a
+	// churny positional-arg change.
+	Strategy string `json:"strategy,omitempty"`
 	// Streaming selects the wire protocol: true (default) = streaming (SSE);
 	// false = real non-streaming (stream:false, single JSON response via
 	// Provider.Complete). Non-streaming sidesteps flaky gateway SSE at the cost of
