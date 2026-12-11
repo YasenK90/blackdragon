@@ -33,3 +33,25 @@ func TestParseEndpoint(t *testing.T) {
 		t.Fatalf("https: got %q insecure=%v", h2, insecure2)
 	}
 }
+
+// Span names must be bounded (route class), never the raw path or a task id.
+func TestSpanRouteNameBounded(t *testing.T) {
+	if got := SpanRouteName("/api/tasks/123/coverage"); got != "tasks" {
+		t.Fatalf("span name = %q, want tasks", got)
+	}
+	if got := SpanRouteName("/api/weird/x"); got != "other" {
+		t.Fatalf("unmapped = %q, want other", got)
+	}
+}
+
+// A dead collector (endpoint set, nothing listening) must not break a request.
+func TestStartRequestSpanFailOpen(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1")
+	shutdown, err := Setup(context.Background(), "test")
+	if err != nil {
+		t.Fatalf("Setup must fail-open: %v", err)
+	}
+	defer func() { _ = shutdown(context.Background()) }()
+	_, end := StartRequestSpan(context.Background(), "GET", "/api/tasks/9/x")
+	end(200) // must not panic or block
+}
