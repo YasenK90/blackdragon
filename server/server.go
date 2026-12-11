@@ -951,6 +951,9 @@ func (s *Server) apiRoutes() *apiMux {
 	// company system
 	s.handle(mux, "GET /api/companies", perm.Authenticated, s.listCompanies)
 	s.handle(mux, "POST /api/companies", perm.Authenticated, s.createCompany)
+	// Bug-bounty program import (a program is a company with scope).
+	s.handle(mux, "GET /api/programs", perm.Authenticated, s.programList)
+	s.handle(mux, "POST /api/programs/import", perm.Authenticated, s.programImport)
 	s.handle(mux, "GET /api/companies/{id}", perm.Authenticated, s.getCompany)
 	s.handle(mux, "DELETE /api/companies/{id}", perm.Authenticated, s.deleteCompany)
 	s.handle(mux, "POST /api/companies/{id}/scope", perm.Authenticated, s.addCompanyScope)

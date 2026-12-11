@@ -69,6 +69,14 @@ func permissionForRequest(method, path string) string {
 	}
 
 	// assets + companies
+	// programs = bug-bounty scope ingestion: asset-config class.
+	if strings.HasPrefix(p, "/programs") {
+		if m == http.MethodGet {
+			return "asset:read"
+		}
+		return "asset:write"
+	}
+
 	if strings.HasPrefix(p, "/assets") || strings.HasPrefix(p, "/companies") || strings.HasPrefix(p, "/company") {
 		switch m {
 		case http.MethodGet:
