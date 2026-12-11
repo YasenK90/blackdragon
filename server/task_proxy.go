@@ -67,3 +67,29 @@ func (s *Server) taskProxyForCtx(ctx context.Context) string {
 	}
 	return e.Address
 }
+
+// taskProxyAddr is the proxy address a task's own tools (Bash env, WebFetch) use.
+// When capture is ON, the recording MITM must stay the proxy (it proves traffic), so
+// return ProxyAddr() unchanged. When capture is OFF, prefer the task's sticky pool
+// proxy so per-task egress is uniform across Bash/WebFetch and custom tools; fall
+// back to ProxyAddr() when the pool is empty or there's no pin.
+func (s *Server) taskProxyAddr(taskID int64) string {
+	base := s.m.ProxyAddr()
+	if s.m.TrafficEnabled() {
+		return base // recording MITM owns the path; do not bypass the capture proxy
+	}
+	if s.m.pg == nil || taskID == 0 {
+		return base
+	}
+	entries, err := s.m.pg.ListProxyPool()
+	if err != nil {
+		return base
+	}
+	if s.taskProxies == nil {
+		s.taskProxies = &taskProxySticky{}
+	}
+	if e, ok := s.taskProxies.pickForTask(entries, taskID); ok && e.Address != "" {
+		return e.Address
+	}
+	return base
+}
