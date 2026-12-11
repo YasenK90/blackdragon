@@ -113,11 +113,11 @@ func (p *Pool) Stream(ctx context.Context, req llm.CompletionRequest) iter.Seq2[
 				}
 			}
 			if failed == nil {
-				p.health.RecordCall(ctx, m.ID, true, false, nil) // completed: Pass
+				p.health.RecordCall(ctx, m.healthKey(), true, false, nil) // completed: Pass
 				return
 			}
 			lastErr = failed
-			if tripped, msg := p.health.RecordCall(ctx, m.ID, true, false, failed); tripped {
+			if tripped, msg := p.health.RecordCall(ctx, m.healthKey(), true, false, failed); tripped {
 				slog.Warn("[llmpool] profile breaker tripped", "profile", m.Name, "model", m.Model, "reason", msg)
 			}
 			if i+1 < len(order) {
@@ -145,18 +145,18 @@ func (p *Pool) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Mes
 	for i, m := range order {
 		msg, sr, usage, err := m.Prov.Complete(ctx, req)
 		if err == nil {
-			p.health.RecordCall(ctx, m.ID, false, false, nil) // Pass
+			p.health.RecordCall(ctx, m.healthKey(), false, false, nil) // Pass
 			return msg, sr, usage, nil
 		}
 		if !shouldFailover(ctx, err) {
 			// Non-failover error (e.g. ctx cancel, deterministic 4xx): surface as-is
 			// without tripping health. RecordCall clears the state on an atomic
 			// call, matching the historical Pass here.
-			p.health.RecordCall(ctx, m.ID, false, false, err)
+			p.health.RecordCall(ctx, m.healthKey(), false, false, err)
 			return llm.Message{}, "", llm.Usage{}, err
 		}
 		lastErr = err
-		if tripped, msg := p.health.RecordCall(ctx, m.ID, false, false, err); tripped {
+		if tripped, msg := p.health.RecordCall(ctx, m.healthKey(), false, false, err); tripped {
 			slog.Warn("[llmpool] profile breaker tripped", "profile", m.Name, "model", m.Model, "reason", msg)
 		}
 		if i+1 < len(order) {
@@ -181,7 +181,7 @@ func (p *Pool) order(req llm.CompletionRequest) []*Member {
 	est := estimateTokens(req)
 	var open []*Member
 	for _, m := range p.members {
-		if p.health.IsOpen(m.ID) {
+		if p.health.IsOpen(m.healthKey()) {
 			continue
 		}
 		if m.WindowTokens > 0 && est > m.WindowTokens {
@@ -377,4 +377,14 @@ func blocksLen(bs []llm.ContentBlock) int {
 		}
 	}
 	return n
+}
+
+// healthKey is the breaker identity of this member: the credential-pool KeyID when
+// set (one breaker per key, so a dead key cools down alone), else the profile ID
+// (single-key/legacy — one breaker per profile, the pre-pool behavior).
+func (m *Member) healthKey() int64 {
+	if m.KeyID != 0 {
+		return m.KeyID
+	}
+	return m.ID
 }
