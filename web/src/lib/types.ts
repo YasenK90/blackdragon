@@ -2006,3 +2006,14 @@ export interface FindingEvidence {
   sort_order: number;
   created_at: string;
 }
+
+// LLMProfileKey is one API key in a profile's credential pool (raw key never sent;
+// only the masked hint). See server/llm_profile_keys_api.go.
+export interface LLMProfileKey {
+  id: number;
+  profile_id: number;
+  label: string;
+  api_key_hint: string;
+  enabled: boolean;
+  weight: number;
+}
