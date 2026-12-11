@@ -368,3 +368,43 @@ func (d *DB) DeleteProxyPoolEntry(id int64) error {
 		return oneRow(tx.Exec(`DELETE FROM proxy_pool WHERE id=$1`, id))
 	})
 }
+
+// PickProxy chooses a proxy for a task. It is STICKY: a task keeps one egress IP
+// for its whole run (a changed IP invalidates pinned scope/approval), recorded in
+// the sticky map (taskID -> pool entry id). Only enabled, healthy entries are
+// eligible — a disabled or known-dead (last_check_ok=false) proxy is never chosen;
+// if the sticky pin's entry has since gone dead, a fresh healthy one is picked and
+// the pin updated. Across tasks the pick rotates so load spreads. ok=false means
+// no healthy proxy exists (the caller must fail loudly, not egress direct).
+func PickProxy(entries []ProxyPoolEntry, taskID int64, sticky map[int64]int64) (ProxyPoolEntry, bool) {
+	healthy := make([]ProxyPoolEntry, 0, len(entries))
+	for _, e := range entries {
+		if !e.Enabled {
+			continue
+		}
+		if e.LastCheckOK != nil && !*e.LastCheckOK {
+			continue
+		}
+		healthy = append(healthy, e)
+	}
+	if len(healthy) == 0 {
+		return ProxyPoolEntry{}, false
+	}
+	if sticky != nil {
+		if pinned, ok := sticky[taskID]; ok {
+			for _, e := range healthy {
+				if e.ID == pinned {
+					return e, true
+				}
+			}
+			// pinned entry is gone or dead: fall through to a rotation pick.
+		}
+	}
+	// Rotation: stable spread by task id, so different tasks tend to different
+	// entries (and a task without a pin lands deterministically).
+	e := healthy[int(uint64(taskID)%uint64(len(healthy)))]
+	if sticky != nil {
+		sticky[taskID] = e.ID
+	}
+	return e, true
+}
