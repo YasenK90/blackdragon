@@ -643,10 +643,10 @@ export const api = {
 
   // ---- egress: proxy pool + mode (direct/proxy/vpn) ----
   proxyPool: () => get<{ entries: ProxyPoolEntry[] }>("/proxy-pool").then((r) => arr(r.entries)),
-  addProxy: (label: string, address: string) => post<{ entry: ProxyPoolEntry }>("/proxy-pool", { label, address }),
+  addProxy: (label: string, address: string) => post<ProxyPoolEntry>("/proxy-pool", { label, address }),
   updateProxy: (id: number, patch: { label?: string; enabled?: boolean }) =>
-    http<{ entry: ProxyPoolEntry }>(`/proxy-pool/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
-  deleteProxy: (id: number) => del<{ deleted: boolean }>(`/proxy-pool/${id}`),
+    http<ProxyPoolEntry>(`/proxy-pool/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteProxy: (id: number) => del<{ deleted: number }>(`/proxy-pool/${id}`),
   egress: () => get<EgressStatus>("/egress"),
   setEgressMode: (mode: string) => post<{ egress_mode: string }>("/egress", { egress_mode: mode }),
 
