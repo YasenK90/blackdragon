@@ -89,3 +89,48 @@ func matchExclusion(patterns []string, host string) bool {
 }
 
 var _ = time.Now
+
+// ExclusionBlockRules returns block rules built from the exclusions of every company
+// attached to a task, so the target gate refuses an excluded host even if the
+// company scope would allow it. A `*.x` exclusion becomes a domain_suffix rule; an
+// exact host becomes an exact_domain rule. Empty when the task has no company or
+// no exclusions (the gate then runs on its normal rules).
+func (d *DB) ExclusionBlockRules(taskID int64) ([]AssetInterceptRule, error) {
+	rows, err := d.Query(`
+SELECT e.pattern
+FROM task_scope ts
+JOIN company_scope_exclusion e ON e.company_id = ts.company_id
+WHERE ts.task_id = $1 AND ts.kind = 'company'`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AssetInterceptRule
+	seen := map[string]bool{}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		r, ok := exclusionRule(p)
+		if !ok || seen[r.Kind+"\x00"+r.Pattern] {
+			continue
+		}
+		seen[r.Kind+"\x00"+r.Pattern] = true
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// exclusionRule converts one exclusion pattern to a block rule (pure, tested).
+func exclusionRule(pattern string) (AssetInterceptRule, bool) {
+	p := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(pattern), "."))
+	switch {
+	case p == "":
+		return AssetInterceptRule{}, false
+	case strings.HasPrefix(p, "*."):
+		return AssetInterceptRule{Enabled: true, Kind: "domain_suffix", Pattern: p[2:], Note: "program exclusion", Action: "block"}, true
+	default:
+		return AssetInterceptRule{Enabled: true, Kind: "exact_domain", Pattern: p, Note: "program exclusion", Action: "block"}, true
+	}
+}

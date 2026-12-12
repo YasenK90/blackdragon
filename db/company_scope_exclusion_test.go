@@ -61,3 +61,53 @@ func TestCompanyExclusionsRoundTrip(t *testing.T) {
 		t.Fatalf("re-set exclusions = %v, want [only.example]", got)
 	}
 }
+
+// An exclusion becomes a block rule: *.x -> domain_suffix, exact -> exact_domain.
+func TestExclusionRule(t *testing.T) {
+	r, ok := exclusionRule("*.dev.example")
+	if !ok || r.Kind != "domain_suffix" || r.Pattern != "dev.example" || r.Action != "block" {
+		t.Fatalf("wildcard rule = %+v ok=%v", r, ok)
+	}
+	r2, ok := exclusionRule("Internal.Example.")
+	if !ok || r2.Kind != "exact_domain" || r2.Pattern != "internal.example" {
+		t.Fatalf("exact rule = %+v ok=%v", r2, ok)
+	}
+	if _, ok := exclusionRule(""); ok {
+		t.Fatal("empty pattern must not make a rule")
+	}
+}
+
+// ExclusionBlockRules: a task's company exclusions become block rules for the gate.
+func TestExclusionBlockRulesForTask(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+	task, err := d.CreateTaskWithOptions("excl-gate", "exclusion gate", TaskCreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+	cs := d.Companies()
+	id, _, err := cs.UpsertCompany("ExclGateCorp", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanupCompany(d, id)
+	cs.AddScope(id, []string{"example.com"}, "test", true)
+	if err := d.SetCompanyExclusions(id, []string{"*.dev.example"}); err != nil {
+		t.Fatal(err)
+	}
+	// Associate the company with the task via task_scope.
+	if _, err := d.Exec(`INSERT INTO task_scope(task_id, kind, company_id, source, reason, approved_by_operator) VALUES($1,'company',$2,'import','test',true)`, task.ID, id); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := d.ExclusionBlockRules(task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rules) != 1 || rules[0].Kind != "domain_suffix" || rules[0].Pattern != "dev.example" || rules[0].Action != "block" {
+		t.Fatalf("exclusion block rules = %+v", rules)
+	}
+}

@@ -63,7 +63,13 @@ func (s dbTargetStore) BlockRules(scope db.TargetScopeRef) ([]db.AssetInterceptR
 	if err != nil {
 		return nil, err
 	}
-	return append(rules, block...), nil
+	rules = append(rules, block...)
+	// Program exclusions: a host the task's company excludes is a block rule, so the
+	// gate refuses it even when the company scope would otherwise allow it.
+	if ex, exErr := s.d.ExclusionBlockRules(scope.TaskID); exErr == nil {
+		rules = append(rules, ex...)
+	}
+	return rules, nil
 }
 
 func (s dbTargetStore) ScopePins(scope db.TargetScopeRef) ([]*db.TargetPin, error) {
