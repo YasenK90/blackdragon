@@ -79,6 +79,9 @@ import type {
   NotificationDelivery,
   NotificationFilter,
   NotificationMeta,
+  ProgramImportResult,
+  ProgramInput,
+  ProgramMeta,
   PromptVar,
   PromptVersion,
   SessionTokenUsage,
@@ -631,6 +634,10 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ delete_assets: deleteAssets }),
     }),
+
+  // ---- bug-bounty programs (a program is a company with scope) ----
+  programs: () => get<{ programs: ProgramMeta[] }>("/programs").then((r) => arr(r.programs)),
+  importProgram: (program: ProgramInput) => post<ProgramImportResult>("/programs/import", { program }),
 
   // ---- exploration (per task) ----
   frontier: (task?: string) => get<TaskNode[]>(`/exploration/frontier${tq(task)}`).then(arr),

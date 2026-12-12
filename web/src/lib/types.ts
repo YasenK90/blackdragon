@@ -2017,3 +2017,36 @@ export interface LLMProfileKey {
   enabled: boolean;
   weight: number;
 }
+
+// ProgramMeta is an imported bug-bounty program (a company with scope + payout/rules).
+// See server/program.go and db/company_program_meta.go.
+export interface ProgramMeta {
+  company_id: number;
+  name: string;
+  handle: string;
+  platform: string;
+  reward_min: number;
+  reward_max: number;
+  rules: string;
+}
+
+// ProgramImportResult is what a program import reports.
+export interface ProgramImportResult {
+  CompanyID: number;
+  Created: boolean;
+  Scope: number;
+  Excluded: number;
+  Report: string[] | null;
+}
+
+// ProgramInput is the inline program payload POSTed to /programs/import.
+export interface ProgramInput {
+  Handle: string;
+  Name?: string;
+  Platform?: string;
+  InScope: string[];
+  Excluded?: string[];
+  RewardMin?: number;
+  RewardMax?: number;
+  Rules?: string;
+}
