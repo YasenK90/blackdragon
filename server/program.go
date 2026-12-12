@@ -35,17 +35,32 @@ func (s *Server) programImport(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	f := s.programFetcher()
-	if f == nil {
-		writeErr(w, 501, "program import: no platform client configured (HackerOne/Bugcrowd client is a separate increment)")
+	var req struct {
+		Handle   string                `json:"handle"`
+		Platform string                `json:"platform"`
+		Program  *programimport.Program `json:"program"` // inline payload: no client needed
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, 400, "bad body")
 		return
 	}
-	var req struct {
-		Handle   string `json:"handle"`
-		Platform string `json:"platform"`
+	// Inline payload path: import real data without a platform client (testable now).
+	if req.Program != nil {
+		res, err := programimport.ImportInline(r.Context(), pg, *req.Program)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, 200, res)
+		return
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Handle == "" {
-		writeErr(w, 400, "handle is required")
+	f := s.programFetcher()
+	if f == nil {
+		writeErr(w, 501, "program import: no platform client configured; POST an inline {\"program\":{...}} to import from provided data")
+		return
+	}
+	if req.Handle == "" {
+		writeErr(w, 400, "handle is required (or POST an inline program)")
 		return
 	}
 	res, err := programimport.Import(r.Context(), pg, f, req.Handle, req.Platform)

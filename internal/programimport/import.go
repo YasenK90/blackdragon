@@ -46,6 +46,12 @@ func Import(ctx context.Context, d *db.DB, f Fetcher, handle, platform string) (
 	if p.Platform == "" {
 		p.Platform = platform
 	}
+	return ImportInline(ctx, d, p)
+}
+
+// ImportInline imports a program supplied directly (no platform client) — the
+// testable path, and how an operator pastes real program data today.
+func ImportInline(ctx context.Context, d *db.DB, p Program) (Result, error) {
 	n := Normalize(p)
 	res := Result{Report: n.Report}
 	if len(n.Scope) == 0 {
@@ -63,11 +69,19 @@ func Import(ctx context.Context, d *db.DB, f Fetcher, handle, platform string) (
 	}
 	res.CompanyID = id
 	res.Created = created
+	// Persist the program metadata so the company is recognizable as a program and
+	// carries the payout/rules the operator decides on.
+	if err := d.SetCompanyProgramMeta(id, db.ProgramMeta{
+		Handle: p.Handle, Platform: p.Platform,
+		RewardMin: p.RewardMin, RewardMax: p.RewardMax, Rules: p.Rules,
+	}); err != nil {
+		return res, err
+	}
 	lines := make([]string, 0, len(n.Scope))
 	for _, s := range n.Scope {
 		lines = append(lines, s.Value)
 	}
-	added, _, _, verrs := cs.AddScope(id, lines, "imported from "+firstNonEmpty(p.Platform, platform), false)
+	added, _, _, verrs := cs.AddScope(id, lines, "imported from "+p.Platform, false)
 	res.Scope = added
 	res.Report = append(res.Report, verrs...)
 	if err := d.SetCompanyExclusions(id, n.Excluded); err != nil {
