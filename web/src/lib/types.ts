@@ -2050,3 +2050,24 @@ export interface ProgramInput {
   RewardMax?: number;
   Rules?: string;
 }
+
+// ---- Egress: proxy pool + mode (direct/proxy/vpn) ----
+export interface ProxyPoolEntry {
+  id: number;
+  label: string;
+  address: string; // masked; never the real address
+  address_set: boolean;
+  enabled: boolean;
+  active: boolean;
+  egress_ip: string | null;
+  last_check_at: string | null;
+  last_check_ok: boolean | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EgressStatus {
+  egress_mode: "direct" | "proxy" | "vpn";
+  global_proxy: string; // masked
+  proxy_set: boolean;
+}

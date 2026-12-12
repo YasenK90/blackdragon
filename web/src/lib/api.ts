@@ -38,6 +38,7 @@ import type {
   DeleteTaskOptions,
   DeleteTaskResult,
   Edge,
+  EgressStatus,
   EvidenceBodyPreview,
   ExplorationNodePage,
   ExplorationNodeQuery,
@@ -84,6 +85,7 @@ import type {
   ProgramMeta,
   PromptVar,
   PromptVersion,
+  ProxyPoolEntry,
   SessionTokenUsage,
   Settings,
   Severity,
@@ -638,6 +640,15 @@ export const api = {
   // ---- bug-bounty programs (a program is a company with scope) ----
   programs: () => get<{ programs: ProgramMeta[] }>("/programs").then((r) => arr(r.programs)),
   importProgram: (program: ProgramInput) => post<ProgramImportResult>("/programs/import", { program }),
+
+  // ---- egress: proxy pool + mode (direct/proxy/vpn) ----
+  proxyPool: () => get<{ entries: ProxyPoolEntry[] }>("/proxy-pool").then((r) => arr(r.entries)),
+  addProxy: (label: string, address: string) => post<{ entry: ProxyPoolEntry }>("/proxy-pool", { label, address }),
+  updateProxy: (id: number, patch: { label?: string; enabled?: boolean }) =>
+    http<{ entry: ProxyPoolEntry }>(`/proxy-pool/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteProxy: (id: number) => del<{ deleted: boolean }>(`/proxy-pool/${id}`),
+  egress: () => get<EgressStatus>("/egress"),
+  setEgressMode: (mode: string) => post<{ egress_mode: string }>("/egress", { egress_mode: mode }),
 
   // ---- exploration (per task) ----
   frontier: (task?: string) => get<TaskNode[]>(`/exploration/frontier${tq(task)}`).then(arr),

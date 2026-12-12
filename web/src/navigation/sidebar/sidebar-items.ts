@@ -83,6 +83,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "llm-records", title: t("LLM Recording"), url: "/function/llm-records", icon: Radio },
       { id: "assets", title: t("Assets"), url: "/function/assets", icon: Network },
       { id: "programs", title: t("Programs"), url: "/function/programs", icon: Trophy },
+      { id: "egress", title: t("Egress"), url: "/function/egress", icon: ShieldCheck },
       { id: "sync", title: t("Asset Sync"), url: "/function/sync", icon: FolderSync },
       { id: "workspace", title: t("Workspace"), url: "/function/workspace", icon: FolderOpen },
       { id: "reports", title: t("Reports"), url: "/function/reports", icon: FileText },

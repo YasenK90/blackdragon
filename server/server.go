@@ -1157,6 +1157,8 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/traffic/rewrite-rules/{id}/toggle", perm.Authenticated, s.rewriteToggleRule)
 	// Proxy pool (#545): stored candidates for the global proxy; nothing activates one yet.
 	s.handle(mux, "GET /api/proxy-pool", perm.Authenticated, s.proxyPoolList)
+	s.handle(mux, "GET /api/egress", perm.Authenticated, s.egressStatus)
+	s.handle(mux, "POST /api/egress", perm.Authenticated, s.putEgress)
 	s.handle(mux, "POST /api/proxy-pool", perm.Authenticated, s.proxyPoolCreate)
 	s.handle(mux, "PATCH /api/proxy-pool/{id}", perm.Authenticated, s.proxyPoolUpdate)
 	s.handle(mux, "DELETE /api/proxy-pool/{id}", perm.Authenticated, s.proxyPoolDelete)
