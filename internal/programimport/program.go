@@ -13,14 +13,14 @@ import (
 
 // Program is one bug-bounty program's scope + metadata, as fetched from a platform.
 type Program struct {
-	Handle     string
-	Name       string
-	Platform   string
-	InScope    []string
-	Excluded   []string
-	RewardMin  float64
-	RewardMax  float64
-	Rules      string
+	Handle    string
+	Name      string
+	Platform  string
+	InScope   []string
+	Excluded  []string
+	RewardMin float64
+	RewardMax float64
+	Rules     string
 }
 
 // ScopeItem is one normalized in-scope entry.
@@ -81,6 +81,17 @@ func Normalize(p Program) Normalized {
 	// Deterministic order so imports are reproducible.
 	sort.Slice(out.Scope, func(i, j int) bool { return out.Scope[i].Value < out.Scope[j].Value })
 	return out
+}
+
+// ValidExclusion reports whether a pattern is a usable exclusion (non-empty and not
+// an over-broad wildcard). Used by the exclusions PUT handler so a program can never
+// be told to exclude "everything".
+func ValidExclusion(pattern string) bool {
+	p := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(pattern), "."))
+	if p == "" || overBroad(p) != "" {
+		return false
+	}
+	return true
 }
 
 // overBroad reports a reason when a line is an over-broad wildcard or empty; "" is

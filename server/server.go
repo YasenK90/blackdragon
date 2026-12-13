@@ -954,6 +954,8 @@ func (s *Server) apiRoutes() *apiMux {
 	// Bug-bounty program import (a program is a company with scope).
 	s.handle(mux, "GET /api/programs", perm.Authenticated, s.programList)
 	s.handle(mux, "POST /api/programs/import", perm.Authenticated, s.programImport)
+	s.handle(mux, "GET /api/programs/{id}", perm.Authenticated, s.programDetail)
+	s.handle(mux, "PUT /api/programs/{id}/exclusions", perm.Authenticated, s.programSetExclusions)
 	s.handle(mux, "GET /api/companies/{id}", perm.Authenticated, s.getCompany)
 	s.handle(mux, "DELETE /api/companies/{id}", perm.Authenticated, s.deleteCompany)
 	s.handle(mux, "POST /api/companies/{id}/scope", perm.Authenticated, s.addCompanyScope)
@@ -1161,6 +1163,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/egress", perm.Authenticated, s.putEgress)
 	s.handle(mux, "POST /api/proxy-pool", perm.Authenticated, s.proxyPoolCreate)
 	s.handle(mux, "PATCH /api/proxy-pool/{id}", perm.Authenticated, s.proxyPoolUpdate)
+	s.handle(mux, "POST /api/proxy-pool/{id}/test", perm.Authenticated, s.proxyPoolTest)
 	s.handle(mux, "DELETE /api/proxy-pool/{id}", perm.Authenticated, s.proxyPoolDelete)
 
 	// capture-proxy constrained Go tampering hooks (P4.2, operator-only, opt-in via ARTEX_TAMPER_HOOKS_ENABLED)

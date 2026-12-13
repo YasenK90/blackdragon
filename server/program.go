@@ -3,7 +3,9 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
+	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/internal/programimport"
 )
 
@@ -36,8 +38,8 @@ func (s *Server) programImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Handle   string                `json:"handle"`
-		Platform string                `json:"platform"`
+		Handle   string                 `json:"handle"`
+		Platform string                 `json:"platform"`
 		Program  *programimport.Program `json:"program"` // inline payload: no client needed
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -69,4 +71,99 @@ func (s *Server) programImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, res)
+}
+
+// GET /api/programs/{id} — one program with its scope rows and exclusions.
+func (s *Server) programDetail(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeErr(w, 400, "invalid id")
+		return
+	}
+	c, err := pg.Companies().GetCompany(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if c == nil {
+		writeErr(w, 404, "program not found")
+		return
+	}
+	rows, err := pg.Companies().GetScope(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	scope := make([]map[string]string, 0, len(rows))
+	for _, sr := range rows {
+		v := sr.Value
+		if v == "" {
+			v = sr.Domain
+		}
+		if v == "" {
+			v = sr.Net
+		}
+		scope = append(scope, map[string]string{"kind": sr.Kind, "value": v})
+	}
+	ex, err := pg.CompanyExclusions(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	// Program metadata straight from the company row.
+	var meta db.ProgramMeta
+	meta.CompanyID = c.ID
+	meta.Name = c.Name
+	_ = pg.QueryRow(`SELECT COALESCE(program_handle,''), COALESCE(program_platform,''),
+		COALESCE(reward_min,0)::float8, COALESCE(reward_max,0)::float8, COALESCE(rules,'')
+		FROM companies WHERE id=$1`, id).
+		Scan(&meta.Handle, &meta.Platform, &meta.RewardMin, &meta.RewardMax, &meta.Rules)
+	if meta.Handle == "" {
+		writeErr(w, 404, "company is not an imported program")
+		return
+	}
+	if ex == nil {
+		ex = []string{}
+	}
+	writeJSON(w, 200, map[string]any{"program": meta, "scope": scope, "exclusions": ex})
+}
+
+// PUT /api/programs/{id}/exclusions — replace the program's exclusion patterns.
+// Rejects empty/over-broad patterns (never imports "everything").
+func (s *Server) programSetExclusions(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeErr(w, 400, "invalid id")
+		return
+	}
+	var req struct {
+		Exclusions []string `json:"exclusions"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, 400, "bad body")
+		return
+	}
+	for _, p := range req.Exclusions {
+		if !programimport.ValidExclusion(p) {
+			writeErr(w, 400, "invalid exclusion pattern: "+p+" (empty or over-broad)")
+			return
+		}
+	}
+	if err := pg.SetCompanyExclusions(id, req.Exclusions); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	ex, _ := pg.CompanyExclusions(id)
+	if ex == nil {
+		ex = []string{}
+	}
+	writeJSON(w, 200, map[string]any{"exclusions": ex})
 }

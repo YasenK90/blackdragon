@@ -369,6 +369,17 @@ func (d *DB) DeleteProxyPoolEntry(id int64) error {
 	})
 }
 
+// SetProxyHealth records the result of a health probe: whether the proxy worked,
+// the egress IP it reported, and when. A nil egress means the probe could not read
+// one (e.g. the proxy was dead).
+func (d *DB) SetProxyHealth(id int64, ok bool, egressIP string) error {
+	var eip any
+	if egressIP != "" {
+		eip = egressIP
+	}
+	return oneRow(d.Exec(`UPDATE proxy_pool SET last_check_ok=$2, last_check_at=now(), egress_ip=$3 WHERE id=$1`, id, ok, eip))
+}
+
 // PickProxy chooses a proxy for a task. It is STICKY: a task keeps one egress IP
 // for its whole run (a changed IP invalidates pinned scope/approval), recorded in
 // the sticky map (taskID -> pool entry id). Only enabled, healthy entries are

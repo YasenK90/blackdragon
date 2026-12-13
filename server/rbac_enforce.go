@@ -234,6 +234,13 @@ func permissionForRequest(method, path string) string {
 		}
 		return "config:write"
 	}
+	// egress mode: same network-config class as the proxy pool.
+	if strings.HasPrefix(p, "/egress") {
+		if m == http.MethodGet {
+			return "config:read"
+		}
+		return "config:write"
+	}
 
 	// tokens / token-usage views belong to the dashboard.
 	if strings.HasPrefix(p, "/tokens") {
