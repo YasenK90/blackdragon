@@ -1,9 +1,8 @@
 package server
 
 import (
-	"io"
+	"context"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/blackdragon/blackdragon/internal/proxyprobe"
@@ -11,7 +10,8 @@ import (
 
 // proxyPoolTest probes one pool entry through its proxy, records the result, and
 // returns it. A dead proxy is an HTTP 200 with ok=false: the check ran, the proxy is
-// just down — that is data, not an error.
+// just down — that is data, not an error. The "is it up" criteria live in
+// proxyprobe.Probe (status + optional exit IP), not here.
 func (s *Server) proxyPoolTest(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -24,36 +24,15 @@ func (s *Server) proxyPoolTest(w http.ResponseWriter, r *http.Request) {
 	}
 	e, err := pg.GetProxyPoolEntry(id)
 	if err != nil {
-		proxyPoolStoreErr(w, err)
+		proxyPoolStoreErr(w, err) // maps sql.ErrNoRows -> 404, no store detail leaks
 		return
 	}
-	egressIP, probeErr := probeProxyEgress(e.Address, 8*time.Second)
-	okProbe := probeErr == nil && egressIP != ""
-	if err := pg.SetProxyHealth(id, okProbe, egressIP); err != nil {
-		writeErr(w, 500, err.Error())
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	res := proxyprobe.Probe(ctx, e.Address, "", "https://api.ipify.org")
+	if err := pg.SetProxyHealth(id, res.OK, res.ExitIP); err != nil {
+		proxyPoolStoreErr(w, err) // concurrent delete -> 404, not a leaked 500
 		return
 	}
-	msg := ""
-	if probeErr != nil {
-		msg = probeErr.Error()
-	}
-	writeJSON(w, 200, map[string]any{"ok": okProbe, "egress_ip": egressIP, "error": msg})
-}
-
-// probeProxyEgress fetches the proxy's observable egress IP through it.
-func probeProxyEgress(proxyAddr string, timeout time.Duration) (string, error) {
-	client, err := proxyprobe.ClientFor(proxyAddr, timeout)
-	if err != nil {
-		return "", err
-	}
-	resp, err := client.Get("https://api.ipify.org")
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 64))
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(body)), nil
+	writeJSON(w, 200, map[string]any{"ok": res.OK, "egress_ip": res.ExitIP, "error": res.Error})
 }

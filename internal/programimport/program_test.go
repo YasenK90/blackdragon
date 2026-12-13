@@ -54,3 +54,21 @@ func TestNormalizeReconcilesExclusionOutOfScope(t *testing.T) {
 		t.Fatalf("scope = %+v, want just prod.example", n.Scope)
 	}
 }
+
+// ValidExclusion accepts exact hosts and *.suffix, rejects over-broad and
+// non-host forms (URL, CIDR, bare *), so a pattern that would never match is
+// refused at the API boundary.
+func TestValidExclusion(t *testing.T) {
+	good := []string{"example.com", "*.dev.example", "internal.example"}
+	for _, g := range good {
+		if !ValidExclusion(g) {
+			t.Errorf("ValidExclusion(%q) = false, want true", g)
+		}
+	}
+	bad := []string{"", "*", "*.", "*.*", "http://x", "10.0.0.0/8", "*.com"}
+	for _, b := range bad {
+		if ValidExclusion(b) {
+			t.Errorf("ValidExclusion(%q) = true, want false", b)
+		}
+	}
+}

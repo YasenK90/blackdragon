@@ -83,15 +83,23 @@ func Normalize(p Program) Normalized {
 	return out
 }
 
-// ValidExclusion reports whether a pattern is a usable exclusion (non-empty and not
-// an over-broad wildcard). Used by the exclusions PUT handler so a program can never
-// be told to exclude "everything".
+// ValidExclusion reports whether a pattern is a usable host exclusion: an exact
+// host or a `*.suffix` wildcard. Rejects empty, over-broad (`*`, `*.`), and forms
+// that exclusionRule would store but never match (URLs, CIDRs, `*.tld`).
 func ValidExclusion(pattern string) bool {
 	p := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(pattern), "."))
 	if p == "" || overBroad(p) != "" {
 		return false
 	}
-	return true
+	if strings.Contains(p, "://") || strings.Contains(p, "/") {
+		return false // URL or CIDR — not a host pattern
+	}
+	if strings.HasPrefix(p, "*.") {
+		host := p[2:]
+		// `*.tld` (no dot left) would exclude an entire TLD — reject.
+		return host != "" && strings.Contains(host, ".")
+	}
+	return !strings.HasPrefix(p, "*")
 }
 
 // overBroad reports a reason when a line is an over-broad wildcard or empty; "" is

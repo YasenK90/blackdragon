@@ -659,7 +659,7 @@ export const api = {
 
   // ---- target-gate exemptions ----
   targetGateExemptions: () =>
-    get<{ exemptions: TargetExemption[]; digest: string; derived?: string[] }>("/target-gate/exemptions"),
+    get<{ exemptions: TargetExemption[]; digest: string; derived?: TargetExemption[] }>("/target-gate/exemptions"),
   setTargetGateExemptions: (exemptions: TargetExemption[]) =>
     http<{ exemptions: TargetExemption[] }>("/target-gate/exemptions", {
       method: "PUT",

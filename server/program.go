@@ -1,7 +1,9 @@
 package server
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -118,10 +120,17 @@ func (s *Server) programDetail(w http.ResponseWriter, r *http.Request) {
 	var meta db.ProgramMeta
 	meta.CompanyID = c.ID
 	meta.Name = c.Name
-	_ = pg.QueryRow(`SELECT COALESCE(program_handle,''), COALESCE(program_platform,''),
+	if err := pg.QueryRow(`SELECT COALESCE(program_handle,''), COALESCE(program_platform,''),
 		COALESCE(reward_min,0)::float8, COALESCE(reward_max,0)::float8, COALESCE(rules,'')
 		FROM companies WHERE id=$1`, id).
-		Scan(&meta.Handle, &meta.Platform, &meta.RewardMin, &meta.RewardMax, &meta.Rules)
+		Scan(&meta.Handle, &meta.Platform, &meta.RewardMin, &meta.RewardMax, &meta.Rules); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			writeErr(w, 404, "program not found")
+			return
+		}
+		writeErr(w, 500, err.Error())
+		return
+	}
 	if meta.Handle == "" {
 		writeErr(w, 404, "company is not an imported program")
 		return
@@ -145,23 +154,33 @@ func (s *Server) programSetExclusions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Exclusions []string `json:"exclusions"`
+		Exclusions *[]string `json:"exclusions"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, "bad body")
 		return
 	}
-	for _, p := range req.Exclusions {
+	// A missing key is not "clear all": require an explicit list so a malformed body
+	// cannot silently widen the target gate.
+	if req.Exclusions == nil {
+		writeErr(w, 400, "exclusions field is required (send [] to clear)")
+		return
+	}
+	for _, p := range *req.Exclusions {
 		if !programimport.ValidExclusion(p) {
 			writeErr(w, 400, "invalid exclusion pattern: "+p+" (empty or over-broad)")
 			return
 		}
 	}
-	if err := pg.SetCompanyExclusions(id, req.Exclusions); err != nil {
+	if err := pg.SetCompanyExclusions(id, *req.Exclusions); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	ex, _ := pg.CompanyExclusions(id)
+	ex, err := pg.CompanyExclusions(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
 	if ex == nil {
 		ex = []string{}
 	}

@@ -7,6 +7,17 @@ import Link from "next/link";
 import { DollarSignIcon, FileTextIcon, PlusIcon, ShieldXIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -113,10 +124,28 @@ export default function ProgramsPage() {
                       <span className="line-clamp-2">{p.rules || "—"}</span>
                     </td>
                     <td className="py-2 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => void remove(p.company_id)}>
-                        <Trash2Icon className="size-4" />
-                        {t("Remove")}
-                      </Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button size="sm" variant="ghost">
+                            <Trash2Icon className="size-4" />
+                            {t("Remove")}
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>{t("Remove {name}?", { name: p.name })}</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              {t("This deletes the program AND its imported assets and scope. This cannot be undone.")}
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => void remove(p.company_id)}>
+                              {t("Remove")}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </td>
                   </tr>
                 ))}

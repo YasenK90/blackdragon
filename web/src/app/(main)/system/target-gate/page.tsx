@@ -28,7 +28,7 @@ import type { TargetExemption } from "@/lib/types";
 // /api/target-gate/exemptions. Edits replace the whole stored list.
 export default function TargetGatePage() {
   const [exemptions, setExemptions] = React.useState<TargetExemption[]>([]);
-  const [derived, setDerived] = React.useState<string[]>([]);
+  const [derived, setDerived] = React.useState<TargetExemption[]>([]);
   const [digest, setDigest] = React.useState("");
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -127,9 +127,9 @@ export default function TargetGatePage() {
           {derived.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
               <span className="text-muted-foreground text-xs">{t("Derived:")}</span>
-              {derived.map((d) => (
-                <Badge key={d} variant="outline" className="font-mono text-[11px]">
-                  {d}
+              {derived.map((d, i) => (
+                <Badge key={`${d.host}:${d.port}:${i}`} variant="outline" className="font-mono text-[11px]">
+                  {d.host}:{d.port}
                 </Badge>
               ))}
             </div>

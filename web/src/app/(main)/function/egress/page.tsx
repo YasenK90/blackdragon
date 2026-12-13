@@ -64,6 +64,7 @@ function ProxiesPanel() {
   const [entries, setEntries] = React.useState<ProxyPoolEntry[]>([]);
   const [egress, setEgress] = React.useState<EgressStatus | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [testing, setTesting] = React.useState<number | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -101,6 +102,8 @@ function ProxiesPanel() {
   }
 
   async function test(e: ProxyPoolEntry) {
+    if (testing !== null) return;
+    setTesting(e.id);
     try {
       const r = await api.testProxy(e.id);
       if (r.ok) {
@@ -111,6 +114,8 @@ function ProxiesPanel() {
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("Test failed"));
+    } finally {
+      setTesting(null);
     }
   }
 
@@ -175,8 +180,8 @@ function ProxiesPanel() {
                   </td>
                   <td className="py-2 text-right">
                     <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="outline" onClick={() => void test(e)}>
-                        {t("Test")}
+                      <Button size="sm" variant="outline" onClick={() => void test(e)} disabled={testing !== null}>
+                        {testing === e.id ? t("Testing…") : t("Test")}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => void toggle(e)}>
                         {e.enabled ? t("Disable") : t("Enable")}

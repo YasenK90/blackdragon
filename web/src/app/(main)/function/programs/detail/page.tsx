@@ -45,7 +45,10 @@ function ProgramDetailInner() {
   const [saving, setSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
-    if (!id) return;
+    if (!id) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const d = await api.programDetail(id);
