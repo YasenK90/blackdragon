@@ -80,6 +80,7 @@ import type {
   NotificationDelivery,
   NotificationFilter,
   NotificationMeta,
+  ProgramDetail,
   ProgramImportResult,
   ProgramInput,
   ProgramMeta,
@@ -103,6 +104,7 @@ import type {
   TamperHookInput,
   TamperHooksListResp,
   TamperHookVersion,
+  TargetExemption,
   Task,
   TaskArchive,
   TaskArchivePage,
@@ -640,6 +642,12 @@ export const api = {
   // ---- bug-bounty programs (a program is a company with scope) ----
   programs: () => get<{ programs: ProgramMeta[] }>("/programs").then((r) => arr(r.programs)),
   importProgram: (program: ProgramInput) => post<ProgramImportResult>("/programs/import", { program }),
+  programDetail: (id: number) => get<ProgramDetail>(`/programs/${id}`),
+  setProgramExclusions: (id: number, exclusions: string[]) =>
+    http<{ exclusions: string[] }>(`/programs/${id}/exclusions`, {
+      method: "PUT",
+      body: JSON.stringify({ exclusions }),
+    }),
 
   // ---- egress: proxy pool + mode (direct/proxy/vpn) ----
   proxyPool: () => get<{ entries: ProxyPoolEntry[] }>("/proxy-pool").then((r) => arr(r.entries)),
@@ -647,6 +655,16 @@ export const api = {
   updateProxy: (id: number, patch: { label?: string; enabled?: boolean }) =>
     http<ProxyPoolEntry>(`/proxy-pool/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   deleteProxy: (id: number) => del<{ deleted: number }>(`/proxy-pool/${id}`),
+  testProxy: (id: number) => post<{ ok: boolean; egress_ip: string; error: string }>(`/proxy-pool/${id}/test`),
+
+  // ---- target-gate exemptions ----
+  targetGateExemptions: () =>
+    get<{ exemptions: TargetExemption[]; digest: string; derived?: string[] }>("/target-gate/exemptions"),
+  setTargetGateExemptions: (exemptions: TargetExemption[]) =>
+    http<{ exemptions: TargetExemption[] }>("/target-gate/exemptions", {
+      method: "PUT",
+      body: JSON.stringify({ exemptions }),
+    }),
   egress: () => get<EgressStatus>("/egress"),
   setEgressMode: (mode: string) => post<{ egress_mode: string }>("/egress", { egress_mode: mode }),
 

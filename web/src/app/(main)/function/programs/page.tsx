@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import Link from "next/link";
+
 import { DollarSignIcon, FileTextIcon, PlusIcon, ShieldXIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -92,7 +94,12 @@ export default function ProgramsPage() {
                 {programs.map((p) => (
                   <tr key={p.company_id} className="border-b align-top last:border-0">
                     <td className="py-2">
-                      <span className="font-medium">{p.name}</span>
+                      <Link
+                        href={`/function/programs/detail?id=${p.company_id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {p.name}
+                      </Link>
                       <div className="text-muted-foreground font-mono text-[11px]">{p.handle}</div>
                     </td>
                     <td className="py-2">{p.platform || "—"}</td>

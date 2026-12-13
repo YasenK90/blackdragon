@@ -2051,6 +2051,21 @@ export interface ProgramInput {
   Rules?: string;
 }
 
+// ProgramDetail is GET /api/programs/{id}: the program meta + its scope + exclusions.
+export interface ProgramDetail {
+  program: ProgramMeta;
+  scope: { kind: string; value: string }[];
+  exclusions: string[];
+}
+
+// TargetExemption is one target-gate exemption: an exact host+port the gate allows
+// without per-request approval. GET/PUT /api/target-gate/exemptions.
+export interface TargetExemption {
+  host: string;
+  port: number;
+  note?: string;
+}
+
 // ---- Egress: proxy pool + mode (direct/proxy/vpn) ----
 export interface ProxyPoolEntry {
   id: number;

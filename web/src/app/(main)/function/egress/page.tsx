@@ -100,6 +100,20 @@ function ProxiesPanel() {
     }
   }
 
+  async function test(e: ProxyPoolEntry) {
+    try {
+      const r = await api.testProxy(e.id);
+      if (r.ok) {
+        toast.success(t("Proxy {label} OK — egress {ip}", { label: e.label, ip: r.egress_ip }));
+      } else {
+        toast.error(t("Proxy {label} failed: {err}", { label: e.label, err: r.error || t("unreachable") }));
+      }
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("Test failed"));
+    }
+  }
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -161,6 +175,9 @@ function ProxiesPanel() {
                   </td>
                   <td className="py-2 text-right">
                     <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="outline" onClick={() => void test(e)}>
+                        {t("Test")}
+                      </Button>
                       <Button size="sm" variant="outline" onClick={() => void toggle(e)}>
                         {e.enabled ? t("Disable") : t("Enable")}
                       </Button>
