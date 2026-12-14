@@ -33,6 +33,7 @@ import (
 	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/egress"
 	"github.com/blackdragon/blackdragon/intercept"
+	"github.com/blackdragon/blackdragon/internal/mihomo"
 	"github.com/blackdragon/blackdragon/internal/tracing"
 	"github.com/blackdragon/blackdragon/llmpool"
 	"github.com/blackdragon/blackdragon/llmrec"
@@ -77,6 +78,10 @@ type Server struct {
 
 	// taskProxies holds the sticky task->proxy_pool pin (per-task egress identity).
 	taskProxies *taskProxySticky
+
+	// vpn runs a WireGuard/Clash config through the mihomo kernel (vpn_api.go); its
+	// local mixed-port becomes the global egress proxy while running.
+	vpn *mihomo.Manager
 
 	scrubSecrets bool // drop ARTEX_PG_DSN and the API keys from the environment once read (binary only)
 
@@ -246,6 +251,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		enrichJobs: map[int64]*enrichJob{},
 		loginLimit: newLoginLimiter(time.Now), pwdLimit: newLoginLimiter(time.Now)}
 	s.llmHealth, s.llmHealthSync = newLLMHealthRegistry(ctx, m.pg)
+	s.vpn = mihomo.New(dataDir)
 	for _, o := range opts {
 		o(s)
 	}
@@ -1161,6 +1167,9 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/proxy-pool", perm.Authenticated, s.proxyPoolList)
 	s.handle(mux, "GET /api/egress", perm.Authenticated, s.egressStatus)
 	s.handle(mux, "POST /api/egress", perm.Authenticated, s.putEgress)
+	s.handle(mux, "GET /api/egress/vpn", perm.Authenticated, s.vpnStatus)
+	s.handle(mux, "POST /api/egress/vpn/start", perm.Authenticated, s.vpnStart)
+	s.handle(mux, "POST /api/egress/vpn/stop", perm.Authenticated, s.vpnStop)
 	s.handle(mux, "POST /api/proxy-pool", perm.Authenticated, s.proxyPoolCreate)
 	s.handle(mux, "PATCH /api/proxy-pool/{id}", perm.Authenticated, s.proxyPoolUpdate)
 	s.handle(mux, "POST /api/proxy-pool/{id}/test", perm.Authenticated, s.proxyPoolTest)
