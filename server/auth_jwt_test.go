@@ -44,7 +44,7 @@ func TestSignJWTSetsIssuerAndAudience(t *testing.T) {
 	if claims.Issuer != jwtIssuer || !slices.Equal(claims.Audience, jwt.ClaimStrings{jwtAudience}) {
 		t.Errorf("iss=%q aud=%v, want %q and [%q]", claims.Issuer, claims.Audience, jwtIssuer, jwtAudience)
 	}
-	if !verifyJWT(tok, key, 3) || jwtSubject(tok, key) != "ARTEX" {
+	if !verifyJWT(tok, key, 3) || jwtSubject(tok, key) != "BlackDragon" {
 		t.Error("new token not accepted by verifyJWT or jwtSubject")
 	}
 }
