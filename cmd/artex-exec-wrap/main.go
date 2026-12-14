@@ -24,9 +24,12 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/blackdragon/blackdragon/config"
 )
 
 func main() {
+	config.MirrorEnvAliases()
 	os.Exit(run())
 }
 

@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/blackdragon/blackdragon/config"
 	"github.com/blackdragon/blackdragon/sandbox"
 )
 
@@ -91,6 +92,7 @@ func buildBackend() (sandbox.Backend, error) {
 }
 
 func main() {
+	config.MirrorEnvAliases()
 	token := strings.TrimSpace(os.Getenv(sandbox.EnvRunnerToken))
 	if token == "" {
 		log.Fatalf("[runner] %s is required (refusing to start unauthenticated)", sandbox.EnvRunnerToken)

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/blackdragon/blackdragon/config"
 	"github.com/blackdragon/blackdragon/sandbox"
 )
 
@@ -24,6 +25,7 @@ func envInt(name string, def int) int {
 }
 
 func main() {
+	config.MirrorEnvAliases()
 	taskID := strings.TrimSpace(os.Getenv("ARTEX_TASK_ID"))
 	domains := sandbox.ParseCSV(os.Getenv("ARTEX_SCOPE_DOMAINS"))
 	cidrs := sandbox.ParseCSV(os.Getenv("ARTEX_SCOPE_CIDRS"))

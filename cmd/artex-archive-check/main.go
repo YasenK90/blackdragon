@@ -13,9 +13,11 @@ import (
 	"time"
 
 	"github.com/blackdragon/blackdragon/archivestore"
+	"github.com/blackdragon/blackdragon/config"
 )
 
 func main() {
+	config.MirrorEnvAliases()
 	if err := check(); err != nil {
 		log.Fatal(err)
 	}
