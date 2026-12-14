@@ -231,7 +231,7 @@ RUN set -eux; \
     test "$templates" -gt 10000
 
 # bbot recursive recon orchestrator (#117): blacklanternsecurity/bbot, AGPL-3.0
-# (same license as ARTEX; standalone CLI dependency, not linked code). Own venv to
+# (same license as BlackDragon; standalone CLI dependency, not linked code). Own venv to
 # isolate it from the image python, installed from a fully hashed lock
 # (requirements-bbot.lock, 68 packages, generated for CPython 3.12). Module
 # dependencies are preinstalled (--install-all-deps) so scans never need pip at
@@ -319,7 +319,7 @@ COPY skills/ /app/skills/
 # revision changes on each commit, so declaring it earlier rebuilt the whole stage.
 ARG ARTEX_VERSION=dev
 ARG ARTEX_REVISION=
-LABEL org.opencontainers.image.title="ARTEX" \
+LABEL org.opencontainers.image.title="BlackDragon" \
       org.opencontainers.image.version="${ARTEX_VERSION}" \
       org.opencontainers.image.revision="${ARTEX_REVISION}"
 # persistence points: data/ (traffic index, task files, transcripts) and keys/ (jwt.key, secret.key, via ARTEX_JWT_KEY_DIR)

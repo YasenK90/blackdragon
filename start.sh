@@ -1,5 +1,5 @@
 #!/bin/sh
-# ARTEX supervisor start script (Linux / macOS / Docker ENTRYPOINT)
+# BlackDragon supervisor start script (Linux / macOS / Docker ENTRYPOINT)
 #
 # Usage:
 #   ./start.sh                       run in the foreground (Ctrl-C to stop)

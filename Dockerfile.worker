@@ -1,4 +1,4 @@
-# ARTEX isolated per-task worker image (CONTRACT.md §4).
+# BlackDragon isolated per-task worker image (CONTRACT.md §4).
 # Runs as uid/gid 10001, read-only rootfs, cap_drop ALL, no-new-privileges,
 # mounted ONLY with /app/data/tasks/<id>:/workspace:rw and connected ONLY to
 # the per-task internal network blackdragon-task-<id>.

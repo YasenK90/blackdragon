@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Atomically rotate ARTEX's jwt.key and secret.key, re-encrypting database
+# Atomically rotate BlackDragon's jwt.key and secret.key, re-encrypting database
 # secrets at rest and invalidating all active web/API sessions.
 #
 # Usage:
-#   scripts/rotate-secrets.sh [--key-dir DIR] [--dsn DSN] [--artex-bin PATH] [--files-only]
+#   scripts/rotate-secrets.sh [--key-dir DIR] [--dsn DSN] [--blackdragon-bin PATH] [--files-only]
 #
 # Environment:
 #   ARTEX_JWT_KEY_DIR  Key directory containing jwt.key and secret.key (default: ./keys)
@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --key-dir)    KEY_DIR="$2"; shift 2 ;;
     --dsn)        DSN="$2"; shift 2 ;;
-    --artex-bin)  ARTEX_BIN="$2"; shift 2 ;;
+    --blackdragon-bin)  ARTEX_BIN="$2"; shift 2 ;;
     --files-only) FILES_ONLY=1; shift ;;
     -h|--help)    usage; exit 0 ;;
     *) echo "rotate-secrets.sh: unknown argument: $1" >&2; usage >&2; exit 2 ;;
@@ -92,7 +92,7 @@ if [ "$FILES_ONLY" -eq 0 ] && [ -n "$DSN" ]; then
   fi
   if [ -n "$ARTEX_BIN" ]; then
     ARTEX_PG_DSN="$DSN" "$ARTEX_BIN" -rotate-secrets       -rotate-old-secret-file "$OLD_SECRET_FOR_DB"       -rotate-new-secret-file "$TMP_SECRET"
-  elif command -v artex >/dev/null 2>&1; then
+  elif command -v blackdragon >/dev/null 2>&1; then
     ARTEX_PG_DSN="$DSN" artex -rotate-secrets       -rotate-old-secret-file "$OLD_SECRET_FOR_DB"       -rotate-new-secret-file "$TMP_SECRET"
   else
     REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -121,4 +121,4 @@ PY
 fi
 
 echo "[rotate-secrets] rotated $JWT_PATH and $SECRET_PATH (mode 0600 in 0700 dir)."
-echo "[rotate-secrets] all existing JWT sessions are invalidated; restart ARTEX to load the new keys."
+echo "[rotate-secrets] all existing JWT sessions are invalidated; restart BlackDragon to load the new keys."
