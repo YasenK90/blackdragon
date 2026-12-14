@@ -135,6 +135,7 @@ import type {
   TrafficStreamDirection,
   TrafficStreamPage,
   UsageStats,
+  VpnStatus,
   WorkspaceFile,
   WorkspaceListing,
 } from "@/lib/types";
@@ -667,6 +668,9 @@ export const api = {
     }),
   egress: () => get<EgressStatus>("/egress"),
   setEgressMode: (mode: string) => post<{ egress_mode: string }>("/egress", { egress_mode: mode }),
+  vpnStatus: () => get<VpnStatus>("/egress/vpn"),
+  vpnStart: (config: string) => post<{ ok: boolean; port: number; status: VpnStatus }>("/egress/vpn/start", { config }),
+  vpnStop: () => post<{ ok: boolean; status: VpnStatus }>("/egress/vpn/stop"),
 
   // ---- exploration (per task) ----
   frontier: (task?: string) => get<TaskNode[]>(`/exploration/frontier${tq(task)}`).then(arr),

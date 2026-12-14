@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { EgressStatus, ProxyPoolEntry } from "@/lib/types";
+import type { EgressStatus, ProxyPoolEntry, VpnStatus } from "@/lib/types";
 
 // Egress configuration: how target traffic leaves the host. Two tabs —
 // Proxies (the per-task proxy pool) and VPN (egress mode + WireGuard guidance).
@@ -272,17 +272,26 @@ function AddProxyDialog({ onAdded }: { onAdded: () => void | Promise<void> }) {
 
 function VpnPanel() {
   const [mode, setMode] = React.useState<string>("direct");
+  const [status, setStatus] = React.useState<VpnStatus | null>(null);
+  const [config, setConfig] = React.useState("");
   const [loading, setLoading] = React.useState(true);
+  const [busy, setBusy] = React.useState(false);
+
+  const loadStatus = React.useCallback(async () => {
+    try {
+      setStatus(await api.vpnStatus());
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("Could not load VPN status"));
+    }
+  }, []);
 
   React.useEffect(() => {
-    api
-      .egress()
-      .then((s) => setMode(s.egress_mode))
+    Promise.all([api.egress().then((s) => setMode(s.egress_mode)), loadStatus()])
       .catch((err) => {
-        toast.error(err instanceof Error ? err.message : t("Could not load egress mode"));
+        toast.error(err instanceof Error ? err.message : t("Could not load egress"));
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [loadStatus]);
 
   async function set(m: string) {
     try {
@@ -294,37 +303,114 @@ function VpnPanel() {
     }
   }
 
+  async function startVpn() {
+    if (!config.trim()) {
+      toast.error(t("Paste a WireGuard/Clash config first"));
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await api.vpnStart(config);
+      setConfig("");
+      setStatus(r.status);
+      toast.success(t("VPN started on port {p}", { p: String(r.port) }));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("VPN start failed"));
+      await loadStatus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stopVpn() {
+    setBusy(true);
+    try {
+      const r = await api.vpnStop();
+      setStatus(r.status);
+      toast.success(t("VPN stopped"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("VPN stop failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const running = status?.running ?? false;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldIcon className="size-4" />
-          {t("Egress mode")}
-        </CardTitle>
-        <CardDescription>
-          {t("How target traffic leaves the host. Scope and egress controls still apply in front of it.")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldIcon className="size-4" />
+            {t("Egress mode")}
+          </CardTitle>
+          <CardDescription>
+            {t("How target traffic leaves the host. The VPN switch below controls the WireGuard kernel.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
           {(["direct", "proxy", "vpn"] as const).map((m) => (
             <Button key={m} variant={mode === m ? "default" : "outline"} disabled={loading} onClick={() => void set(m)}>
               {m}
             </Button>
           ))}
-        </div>
-        <div className="text-muted-foreground flex flex-col gap-2 text-sm">
-          <p>
-            <strong>direct</strong> — no proxy, no VPN. <strong>proxy</strong> — target traffic exits through the proxy
-            pool / global proxy. <strong>vpn</strong> — a WireGuard deployment.
-          </p>
-          <p>
-            {t(
-              "VPN runs as a separate compose file (the app joins the WireGuard sidecar's network namespace); see docs/egress-vpn.md. Setting the mode here records the intent; wire the matching deployment for it to take effect.",
-            )}
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>{t("WireGuard / Clash kernel")}</CardTitle>
+            <CardDescription>
+              {t(
+                "Paste a WireGuard (or any Clash-format) config. Starting it routes all target traffic through the VPN.",
+              )}
+            </CardDescription>
+          </div>
+          {status && (
+            <Badge variant="outline" className={running ? "text-emerald-600" : "text-muted-foreground"}>
+              {!status.installed
+                ? t("not installed")
+                : running
+                  ? t("running :{p}", { p: String(status.port) })
+                  : t("stopped")}
+            </Badge>
+          )}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {!status?.installed && (
+            <p className="text-sm text-amber-600">
+              {t("The mihomo kernel is not installed on the server. Install it before starting a VPN.")}
+            </p>
+          )}
+          <textarea
+            value={config}
+            onChange={(e) => setConfig(e.target.value)}
+            rows={7}
+            disabled={busy || running || !status?.installed}
+            className="w-full rounded-md border bg-background px-2 py-1 font-mono text-xs"
+            placeholder={"proxies:\n  - name: wg\n    type: wireguard\n    server: 1.2.3.4\n    ..."}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void startVpn()} disabled={busy || running || !status?.installed}>
+              {busy ? t("Working…") : t("Start VPN")}
+            </Button>
+            <Button variant="outline" onClick={() => void stopVpn()} disabled={busy || !running}>
+              {t("Stop VPN")}
+            </Button>
+            <Button variant="ghost" onClick={() => void loadStatus()} disabled={busy}>
+              {t("Refresh")}
+            </Button>
+          </div>
+          {status && (status.outbound || (status.nodes && status.nodes.length > 0)) && (
+            <p className="text-muted-foreground text-xs">
+              {t("Outbound: {o}", { o: status.outbound || "—" })}
+              {status.nodes && status.nodes.length > 0 ? ` · ${status.nodes.join(", ")}` : ""}
+            </p>
+          )}
+          {status?.last_error && <p className="text-xs text-red-600">{status.last_error}</p>}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

@@ -2086,3 +2086,17 @@ export interface EgressStatus {
   global_proxy: string; // masked
   proxy_set: boolean;
 }
+
+// VpnStatus is the mihomo kernel state (GET /api/egress/vpn). Secret-free.
+export interface VpnStatus {
+  installed: boolean;
+  running: boolean;
+  port: number;
+  pid: number;
+  outbound?: string;
+  mode?: string;
+  nodes?: string[];
+  started_at?: string;
+  version?: string;
+  last_error?: string;
+}
