@@ -24,9 +24,9 @@ func newTestKubeBackend(t *testing.T, f *fakeKubeAPI, srv *httptest.Server, mods
 		APIServer:       srv.URL,
 		TokenPath:       tok,
 		Namespace:       f.ns,
-		DataClaim:       "artex-data",
-		WorkerImage:     "artex-worker:test",
-		ProxyImage:      "artex-egress-proxy:test",
+		DataClaim:       "blackdragon-data",
+		WorkerImage:     "blackdragon-worker:test",
+		ProxyImage:      "blackdragon-egress-proxy:test",
 		WorkspaceRoot:   filepath.Join(dir, "tasks"),
 		AuditRoot:       filepath.Join(dir, "audit"),
 		PodReadyTimeout: 3 * time.Second,
@@ -78,7 +78,7 @@ func TestKubeDeleteRemovesPoliciesOnlyAfterPodsAreGone(t *testing.T) {
 			}
 		}
 	}
-	if firstPol < 0 || f.obj("networkpolicies", "artex-p-"+h) != nil || f.count("pods") != 2 {
+	if firstPol < 0 || f.obj("networkpolicies", "blackdragon-p-"+h) != nil || f.count("pods") != 2 {
 		t.Fatalf("delete incomplete: %v", ops)
 	}
 
@@ -89,7 +89,7 @@ func TestKubeDeleteRemovesPoliciesOnlyAfterPodsAreGone(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "etcd") {
 		t.Fatalf("failed pod delete = %v (want error without the API body)", err)
 	}
-	if f.obj("networkpolicies", "artex-w-"+h2) == nil || f.obj("networkpolicies", "artex-p-"+h2) == nil || b.WorkerCount() != 1 {
+	if f.obj("networkpolicies", "blackdragon-w-"+h2) == nil || f.obj("networkpolicies", "blackdragon-p-"+h2) == nil || b.WorkerCount() != 1 {
 		t.Fatal("policies removed although the worker pod is still running")
 	}
 	f.failDelete = map[string]bool{}
@@ -119,15 +119,15 @@ func TestKubeApplyPolicyUpdatesWithResourceVersionOnlyOwnPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The fake enforces the API server rule: an update without resourceVersion is 422.
-	pol := b.workerPolicyObj("artex-w-"+h, &kubeTask{taskID: "t1", hash: h})
-	if err := b.do(ctx, http.MethodPut, b.nsPath("networkpolicies")+"/artex-w-"+h, pol, nil); !isKubeStatus(err, http.StatusUnprocessableEntity) {
+	pol := b.workerPolicyObj("blackdragon-w-"+h, &kubeTask{taskID: "t1", hash: h})
+	if err := b.do(ctx, http.MethodPut, b.nsPath("networkpolicies")+"/blackdragon-w-"+h, pol, nil); !isKubeStatus(err, http.StatusUnprocessableEntity) {
 		t.Fatalf("PUT without resourceVersion = %v", err)
 	}
-	rv := dig(f.obj("networkpolicies", "artex-w-"+h), "metadata", "resourceVersion")
+	rv := dig(f.obj("networkpolicies", "blackdragon-w-"+h), "metadata", "resourceVersion")
 	if err := b.applyPolicy(ctx, pol); err != nil {
 		t.Fatalf("409 -> PUT: %v", err)
 	}
-	if got := dig(f.obj("networkpolicies", "artex-w-"+h), "metadata", "resourceVersion"); got == rv {
+	if got := dig(f.obj("networkpolicies", "blackdragon-w-"+h), "metadata", "resourceVersion"); got == rv {
 		t.Fatal("policy not replaced")
 	}
 
@@ -135,15 +135,15 @@ func TestKubeApplyPolicyUpdatesWithResourceVersionOnlyOwnPolicy(t *testing.T) {
 	// failed setup leaves nothing of its own behind.
 	h2 := kubeTaskHash("t2")
 	f.mu.Lock()
-	f.objs["networkpolicies"]["artex-p-"+h2] = map[string]any{
-		"metadata": map[string]any{"name": "artex-p-" + h2, "labels": map[string]any{"app": "x"}, "resourceVersion": "1"},
+	f.objs["networkpolicies"]["blackdragon-p-"+h2] = map[string]any{
+		"metadata": map[string]any{"name": "blackdragon-p-" + h2, "labels": map[string]any{"app": "x"}, "resourceVersion": "1"},
 		"spec":     map[string]any{"podSelector": map[string]any{"foreign": true}}}
 	f.mu.Unlock()
 	_, err := b.Exec(ctx, "t2", execReq("true"))
 	if err == nil || !strings.Contains(err.Error(), "not managed by the runner") {
 		t.Fatalf("foreign policy = %v", err)
 	}
-	if dig(f.obj("networkpolicies", "artex-p-"+h2), "spec", "podSelector", "foreign") != true || f.obj("networkpolicies", "artex-w-"+h2) != nil {
+	if dig(f.obj("networkpolicies", "blackdragon-p-"+h2), "spec", "podSelector", "foreign") != true || f.obj("networkpolicies", "blackdragon-w-"+h2) != nil {
 		t.Fatal("foreign policy replaced or own policy left behind")
 	}
 }

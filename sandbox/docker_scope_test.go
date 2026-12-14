@@ -28,23 +28,23 @@ func TestDockerBackendRecreatesProxyWhenScopeApproved(t *testing.T) {
 
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
-		case "GET /networks/artex-task-6":
+		case "GET /networks/blackdragon-task-6":
 			_ = json.NewEncoder(w).Encode(map[string]any{"Internal": true, "Labels": labels})
 		case "GET /networks/egress-net":
 			_, _ = w.Write([]byte("{}"))
-		case "DELETE /containers/artex-egress-6":
+		case "DELETE /containers/blackdragon-egress-6":
 			mu.Lock()
 			proxyDeletes++
 			mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
-		case "DELETE /containers/artex-worker-6":
+		case "DELETE /containers/blackdragon-worker-6":
 			w.WriteHeader(http.StatusNotFound)
 		case "POST /networks/egress-net/connect":
 			w.WriteHeader(http.StatusNoContent)
 		case "POST /containers/create":
 			name := r.URL.Query().Get("name")
 			switch name {
-			case "artex-egress-6":
+			case "blackdragon-egress-6":
 				var spec struct {
 					Env []string `json:"Env"`
 				}
@@ -55,7 +55,7 @@ func TestDockerBackendRecreatesProxyWhenScopeApproved(t *testing.T) {
 				proxyEnvs = append(proxyEnvs, spec.Env)
 				mu.Unlock()
 				_ = json.NewEncoder(w).Encode(map[string]string{"Id": id})
-			case "artex-worker-6":
+			case "blackdragon-worker-6":
 				mu.Lock()
 				workerCreates++
 				mu.Unlock()
@@ -126,7 +126,7 @@ func TestDockerBackendRecreatesProxyWhenScopeApproved(t *testing.T) {
 		t.Fatalf("revoked ARTEX_SCOPE_DOMAINS = %q, want empty", got)
 	}
 
-	// Verify artex-egress-proxy's policy builder accepts xxx.com from that env var and denies other domains.
+	// Verify blackdragon-egress-proxy's policy builder accepts xxx.com from that env var and denies other domains.
 	pol, err := NewEgressPolicy("6", ParseCSV(approvedDomains), nil, nil)
 	if err != nil {
 		t.Fatalf("NewEgressPolicy: %v", err)

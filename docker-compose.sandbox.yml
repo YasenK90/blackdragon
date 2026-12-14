@@ -7,30 +7,30 @@
 # it is no longer required.
 #
 # Security boundary:
-# - artex (panel): holds DB credentials, keys, LLM keys; never mounts docker.sock;
-#   routes every agent execution to artex-runner over internal runner-net.
-# - artex-runner: ONLY service mounting /var/run/docker.sock; listens on :8789 on
+# - blackdragon (panel): holds DB credentials, keys, LLM keys; never mounts docker.sock;
+#   routes every agent execution to blackdragon-runner over internal runner-net.
+# - blackdragon-runner: ONLY service mounting /var/run/docker.sock; listens on :8789 on
 #   runner-net only; requires Authorization: Bearer $ARTEX_RUNNER_TOKEN.
-# - artex-worker / artex-egress-proxy: built via compose, instantiated per task by
-#   artex-runner on an isolated internal: true network artex-task-<id>.
+# - blackdragon-worker / blackdragon-egress-proxy: built via compose, instantiated per task by
+#   blackdragon-runner on an isolated internal: true network blackdragon-task-<id>.
 services:
-  artex:
+  blackdragon:
     networks:
       - default
       - runner-net
     depends_on:
-      artex-runner:
+      blackdragon-runner:
         condition: service_healthy
     environment:
       ARTEX_SANDBOX: ${ARTEX_SANDBOX:-required}
-      ARTEX_RUNNER_URL: ${ARTEX_RUNNER_URL:-http://artex-runner:8789}
+      ARTEX_RUNNER_URL: ${ARTEX_RUNNER_URL:-http://blackdragon-runner:8789}
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
 
-  artex-runner:
+  blackdragon-runner:
     build:
       context: .
       dockerfile: Dockerfile.runner
-    image: artex-runner:local
+    image: blackdragon-runner:local
     networks:
       - runner-net
     volumes:
@@ -43,13 +43,13 @@ services:
     environment:
       DOCKER_SOCK: /var/run/docker.sock
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
-      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-artex-worker:local}
-      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-artex-egress-proxy:local}
+      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-blackdragon-worker:local}
+      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-blackdragon-egress-proxy:local}
       ARTEX_WORKSPACE_ROOT: /app/data/tasks
       ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-./data/tasks}
       ARTEX_AUDIT_ROOT: /app/data/egress-audit
       ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-./data/egress-audit}
-      ARTEX_TASK_NET_PREFIX: ${ARTEX_TASK_NET_PREFIX:-artex-task-}
+      ARTEX_TASK_NET_PREFIX: ${ARTEX_TASK_NET_PREFIX:-blackdragon-task-}
       ARTEX_EGRESS_NET: ${ARTEX_EGRESS_NET:-egress-net}
       ARTEX_TASK_DNS: ${ARTEX_TASK_DNS:-}
     healthcheck:
@@ -59,18 +59,18 @@ services:
       retries: 10
     restart: unless-stopped
 
-  artex-worker:
+  blackdragon-worker:
     build:
       context: .
       dockerfile: Dockerfile.worker
-    image: artex-worker:local
+    image: blackdragon-worker:local
     profiles: ["build-only"]
 
-  artex-egress-proxy:
+  blackdragon-egress-proxy:
     build:
       context: .
       dockerfile: Dockerfile.egress-proxy
-    image: artex-egress-proxy:local
+    image: blackdragon-egress-proxy:local
     profiles: ["build-only"]
 
 networks:

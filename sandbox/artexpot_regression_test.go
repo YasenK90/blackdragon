@@ -27,7 +27,7 @@ import (
 //
 // Enable with ARTEX_SANDBOX_DOCKER_TEST=1 after building the sandbox images:
 //
-//	docker compose --profile build-only build artex-worker artex-egress-proxy
+//	docker compose --profile build-only build blackdragon-worker blackdragon-egress-proxy
 //	ARTEX_SANDBOX_DOCKER_TEST=1 go test -race ./sandbox -run ArtexPot -v
 func TestArtexPotArtifactClassesStayContained(t *testing.T) {
 	if os.Getenv("ARTEX_SANDBOX_DOCKER_TEST") != "1" {
@@ -46,8 +46,8 @@ func TestArtexPotArtifactClassesStayContained(t *testing.T) {
 		HostWorkspaceRoot: wsRoot,
 		AuditRoot:         auditRoot,
 		HostAuditRoot:     auditRoot,
-		TaskNetPrefix:     "artex-test-task-",
-		EgressNet:         "artex-test-egress-net",
+		TaskNetPrefix:     "blackdragon-test-task-",
+		EgressNet:         "blackdragon-test-egress-net",
 	})
 	ctx := context.Background()
 	if err := backend.Ping(ctx); err != nil {
@@ -59,7 +59,7 @@ func TestArtexPotArtifactClassesStayContained(t *testing.T) {
 	t.Cleanup(func() {
 		_ = backend.Delete(context.Background(), taskA)
 		_ = backend.Delete(context.Background(), taskB)
-		backend.removeNetwork(context.Background(), "artex-test-egress-net")
+		backend.removeNetwork(context.Background(), "blackdragon-test-egress-net")
 	})
 
 	taskADir := filepath.Join(wsRoot, taskA)

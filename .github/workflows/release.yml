@@ -68,7 +68,7 @@ jobs:
           ./build.sh --target "${ARTEX_TARGET_OS}/${ARTEX_TARGET_ARCH}"
       - name: Smoke test Linux amd64 binary
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
-        run: dist/artex-linux-amd64/artex -h
+        run: dist/blackdragon-linux-amd64/blackdragon -h
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
@@ -78,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: bin-linux-amd64
-          path: dist/artex-linux-amd64/artex
+          path: dist/blackdragon-linux-amd64/blackdragon
 
   # ③ Collect all zips → create the GitHub Release
   release:
@@ -117,8 +117,8 @@ jobs:
           mkdir -p "$SRC/web"
           cp go.mod go.sum "$SRC/"
           cp web/package-lock.json "$SRC/web/"
-          sbom="dist/artex-${TAG}.cdx.json"
-          "$SYFT" scan "dir:$SRC" --source-name artex --source-version "$TAG" -o "cyclonedx-json=$sbom"
+          sbom="dist/blackdragon-${TAG}.cdx.json"
+          "$SYFT" scan "dir:$SRC" --source-name blackdragon --source-version "$TAG" -o "cyclonedx-json=$sbom"
           grep -q '"pkg:golang/' "$sbom" || { echo "::error::SBOM has no pkg:golang entries"; exit 1; }
           grep -q '"pkg:npm/' "$sbom" || { echo "::error::SBOM has no pkg:npm entries"; exit 1; }
           echo "SBOM_PATH=$sbom" >> "$GITHUB_ENV"
@@ -180,7 +180,7 @@ jobs:
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
-          images: ghcr.io/baarai/artex-${{ matrix.name }}
+          images: ghcr.io/baarai/blackdragon-${{ matrix.name }}
           tags: |
             type=ref,event=tag
             type=semver,pattern={{version}}
@@ -202,7 +202,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           tag="${GITHUB_REF_NAME}"
-          image="ghcr.io/baarai/artex-${{ matrix.name }}:${tag}"
+          image="ghcr.io/baarai/blackdragon-${{ matrix.name }}:${tag}"
           cfg="$(mktemp -d)"
           for attempt in 1 2 3; do
             if DOCKER_CONFIG="$cfg" docker manifest inspect "$image" >/dev/null; then

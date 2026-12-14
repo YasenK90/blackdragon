@@ -26,13 +26,13 @@ const (
 	BackendDocker     = "docker"
 	BackendKubernetes = "kubernetes"
 
-	DefaultRunnerURL     = "http://artex-runner:8789"
+	DefaultRunnerURL     = "http://blackdragon-runner:8789"
 	DefaultRunnerAddr    = ":8789"
-	DefaultWorkerImage   = "artex-worker:local"
-	DefaultProxyImage    = "artex-egress-proxy:local"
+	DefaultWorkerImage   = "blackdragon-worker:local"
+	DefaultProxyImage    = "blackdragon-egress-proxy:local"
 	DefaultWorkspaceRoot = "/app/data/tasks"
 	DefaultAuditRoot     = "/app/data/egress-audit"
-	DefaultTaskNetPrefix = "artex-task-"
+	DefaultTaskNetPrefix = "blackdragon-task-"
 	DefaultEgressNet     = "egress-net"
 
 	DefaultProxyPort = 3128
@@ -43,13 +43,13 @@ const (
 	MaxOutputBytes   = 1 << 20 // 1 MiB per stream
 	MaxEnvValueBytes = 8192
 
-	LabelTask      = "artex.task"
-	LabelComponent = "artex.component"
-	LabelManagedBy = "artex.managed_by"
+	LabelTask      = "blackdragon.task"
+	LabelComponent = "blackdragon.component"
+	LabelManagedBy = "blackdragon.managed_by"
 
 	ComponentWorker = "worker"
 	ComponentProxy  = "egress-proxy"
-	ManagedByRunner = "artex-runner"
+	ManagedByRunner = "blackdragon-runner"
 
 	WorkerUID = 10001
 	WorkerGID = 10001

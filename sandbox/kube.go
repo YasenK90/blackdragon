@@ -28,16 +28,16 @@ import (
 // lengths that Kubernetes names and label values reject, so objects are keyed by a
 // short hash of the task ID (LabelTaskHash) and carry the real ID in an annotation.
 const (
-	LabelTaskHash      = "artex.task_hash"
-	AnnotationTaskID   = "artex.task"
-	AnnotationScope    = "artex.scope_hash"
+	LabelTaskHash      = "blackdragon.task_hash"
+	AnnotationTaskID   = "blackdragon.task"
+	AnnotationScope    = "blackdragon.scope_hash"
 	kubeSATokenPath    = "/var/run/secrets/kubernetes.io/serviceaccount/token"
 	kubeSACAPath       = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
 	kubeSANSPath       = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
 	kubeDefaultTimeout = 2 * time.Minute
 )
 
-// KubeConfig configures the KubernetesBackend for artex-runner.
+// KubeConfig configures the KubernetesBackend for blackdragon-runner.
 type KubeConfig struct {
 	APIServer string // default https://$KUBERNETES_SERVICE_HOST:$KUBERNETES_SERVICE_PORT
 	TokenPath string // default service-account token path (re-read on every request: bound tokens rotate)
@@ -150,7 +150,7 @@ var kubeNeverCIDRs = []string{"0.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "168
 // A deny probe passes only when it prints kubeProbeBlocked.
 const (
 	kubeProbePublicAddr = "1.1.1.1/443"
-	kubeProbeBlocked    = "artex-probe:blocked"
+	kubeProbeBlocked    = "blackdragon-probe:blocked"
 )
 
 // NewKubernetesBackend builds a backend from cfg, filling defaults from the
@@ -377,8 +377,8 @@ func kubeTaskID(id string) error {
 	return ValidateTaskID(id)
 }
 
-// kubePodNameRE matches task pod names: artex-<w|p>-<task hash>-<generation>.
-var kubePodNameRE = regexp.MustCompile(`^artex-([wp])-([0-9a-f]{32})-[0-9a-f]{6}$`)
+// kubePodNameRE matches task pod names: blackdragon-<w|p>-<task hash>-<generation>.
+var kubePodNameRE = regexp.MustCompile(`^blackdragon-([wp])-([0-9a-f]{32})-[0-9a-f]{6}$`)
 
 // kubePodName returns a new pod name for the task, never old. Each pod gets a
 // fresh name, so an exec still on its way to a replaced pod fails (404) instead
@@ -418,7 +418,7 @@ func (b *KubernetesBackend) WorkerCount() int {
 	return len(b.tasks)
 }
 
-// Recover rebuilds task state from pods carrying artex.managed_by=artex-runner.
+// Recover rebuilds task state from pods carrying blackdragon.managed_by=blackdragon-runner.
 // Only pods named by kubePodName, a valid task annotation whose hash matches
 // their label, and services with a real ClusterIP are adopted. Adopted tasks are
 // unverified: their first exec re-applies the policies and re-runs the probes.
@@ -443,7 +443,7 @@ func (b *KubernetesBackend) Recover(ctx context.Context) (int, error) {
 	}
 	svcIP := map[string]string{}
 	for _, s := range svcs.Items {
-		if h := s.Metadata.Labels[LabelTaskHash]; s.Metadata.Name == "artex-p-"+h && net.ParseIP(s.Spec.ClusterIP) != nil {
+		if h := s.Metadata.Labels[LabelTaskHash]; s.Metadata.Name == "blackdragon-p-"+h && net.ParseIP(s.Spec.ClusterIP) != nil {
 			svcIP[h] = s.Spec.ClusterIP
 		}
 	}
@@ -642,7 +642,7 @@ func (b *KubernetesBackend) workerPodObj(name string, kt *kubeTask) map[string]a
 		"name":            kubeWorkerName,
 		"image":           b.cfg.WorkerImage,
 		"imagePullPolicy": b.cfg.ImagePullPolicy,
-		"command":         []string{"/usr/local/bin/artex-exec-wrap", "--init"},
+		"command":         []string{"/usr/local/bin/blackdragon-exec-wrap", "--init"},
 		"workingDir":      "/workspace",
 		"env":             env,
 		"securityContext": ctrSec,
@@ -1061,15 +1061,15 @@ func (b *KubernetesBackend) setupTask(ctx context.Context, kt *kubeTask, sh stri
 	name := func(prefix string) string { return prefix + kt.hash }
 
 	// Policies first: a pod must never run before its isolation exists.
-	if err := b.applyPolicy(ctx, b.workerPolicyObj(name("artex-w-"), kt)); err != nil {
+	if err := b.applyPolicy(ctx, b.workerPolicyObj(name("blackdragon-w-"), kt)); err != nil {
 		return fmt.Errorf("worker network policy: %w", err)
 	}
-	if err := b.applyPolicy(ctx, b.proxyPolicyObj(name("artex-p-"), kt, scopeCIDRs)); err != nil {
+	if err := b.applyPolicy(ctx, b.proxyPolicyObj(name("blackdragon-p-"), kt, scopeCIDRs)); err != nil {
 		return fmt.Errorf("proxy network policy: %w", err)
 	}
 
 	if kt.proxyIP == "" {
-		svcName := name("artex-p-")
+		svcName := name("blackdragon-p-")
 		err := b.create(ctx, "services", b.proxyServiceObj(svcName, kt), nil)
 		if err != nil && !isKubeStatus(err, http.StatusConflict) {
 			return fmt.Errorf("proxy service: %w", err)
@@ -1111,14 +1111,14 @@ func (b *KubernetesBackend) setupTask(ctx context.Context, kt *kubeTask, sh stri
 	var created kubePod
 	if !keepProxy {
 		kt.scopeHash = sh
-		n := kubePodName("artex-p-", kt.hash, kt.proxyPod)
+		n := kubePodName("blackdragon-p-", kt.hash, kt.proxyPod)
 		if err := b.create(ctx, "pods", b.proxyPodObj(n, kt, scopeDomains, scopeCIDRs), &created); err != nil {
 			return fmt.Errorf("create proxy pod: %w", err)
 		}
 		kt.proxyPod, kt.proxyUID = n, created.Metadata.UID
 	}
 	if !keepWorker {
-		n := kubePodName("artex-w-", kt.hash, kt.workerPod)
+		n := kubePodName("blackdragon-w-", kt.hash, kt.workerPod)
 		if err := b.create(ctx, "pods", b.workerPodObj(n, kt), &created); err != nil {
 			return fmt.Errorf("create worker pod: %w", err)
 		}
@@ -1147,13 +1147,13 @@ func (b *KubernetesBackend) setupTask(ctx context.Context, kt *kubeTask, sh stri
 func (b *KubernetesBackend) waitNetworkReady(ctx context.Context, kt *kubeTask) error {
 	ctx, cancel := context.WithTimeout(ctx, b.cfg.PodReadyTimeout)
 	defer cancel()
-	wrap := []string{"/usr/local/bin/artex-exec-wrap", "8000", "--", "bash", "-c"}
+	wrap := []string{"/usr/local/bin/blackdragon-exec-wrap", "8000", "--", "bash", "-c"}
 	workerProbe := append(slices.Clone(wrap), fmt.Sprintf("exec 3<>/dev/tcp/%s/%d", kt.proxyIP, DefaultProxyPort))
 	proxyProbe := []string{"getent", "hosts", "kubernetes.default.svc"}
 	deny := func(targets string) string {
-		return `[ -n "$KUBERNETES_SERVICE_HOST" ] || { echo artex-probe:noenv; exit; }
+		return `[ -n "$KUBERNETES_SERVICE_HOST" ] || { echo blackdragon-probe:noenv; exit; }
 for t in "$KUBERNETES_SERVICE_HOST/$KUBERNETES_SERVICE_PORT" ` + targets + `; do e=$(timeout 2 bash -c "exec 3<>/dev/tcp/$t" 2>&1); case $?:$e in
-124:*|1:*"Connection refused"*|1:*"No route to host"*|1:*"Network is unreachable"*) ;; 0:*) echo artex-probe:open; exit;; *) echo artex-probe:error; exit;;
+124:*|1:*"Connection refused"*|1:*"No route to host"*|1:*"Network is unreachable"*) ;; 0:*) echo blackdragon-probe:open; exit;; *) echo blackdragon-probe:error; exit;;
 esac; done; echo ` + kubeProbeBlocked
 	}
 	for _, p := range []struct {
@@ -1176,7 +1176,7 @@ esac; done; echo ` + kubeProbeBlocked
 				break
 			}
 			last := fmt.Sprintf("task %s probe %s: exit %d err %v out %.64q stderr %.256q", kt.taskID, p.what, code, err, out, serr)
-			if isDeny && err == nil && out != "artex-probe:open" {
+			if isDeny && err == nil && out != "blackdragon-probe:open" {
 				log.Printf("[runner] %s", last)
 				return fmt.Errorf("network probe %s failed (see runner log)", p.what) // details stay out of the panel
 			}
@@ -1193,7 +1193,7 @@ esac; done; echo ` + kubeProbeBlocked
 
 // kubeExecArgv builds the exec argv. Kubernetes exec has no working-directory or
 // environment options, so env(1) applies both before handing off to
-// artex-exec-wrap. It starts from an empty environment (-i): kubelet injects
+// blackdragon-exec-wrap. It starts from an empty environment (-i): kubelet injects
 // KUBERNETES_SERVICE_* into every container whatever enableServiceLinks says, and
 // the command must see exactly what DockerBackend gives it: the request's
 // variables plus the worker base env. The base env comes last so it wins even
@@ -1214,11 +1214,11 @@ func kubeExecArgv(req ExecRequest, proxyIP string) []string {
 	for _, kv := range workerBaseEnv(proxyIP) {
 		out = append(out, kv[0]+"="+kv[1])
 	}
-	out = append(out, "/usr/local/bin/artex-exec-wrap", strconv.Itoa(req.TimeoutMS), "--")
+	out = append(out, "/usr/local/bin/blackdragon-exec-wrap", strconv.Itoa(req.TimeoutMS), "--")
 	return append(out, req.Argv...)
 }
 
-// Exec runs req.Argv inside the task's worker pod through artex-exec-wrap.
+// Exec runs req.Argv inside the task's worker pod through blackdragon-exec-wrap.
 func (b *KubernetesBackend) Exec(ctx context.Context, taskID string, req ExecRequest) (ExecResponse, error) {
 	if err := kubeTaskID(taskID); err != nil {
 		return ExecResponse{}, err
@@ -1241,7 +1241,7 @@ func (b *KubernetesBackend) Exec(ctx context.Context, taskID string, req ExecReq
 		// The command may still run (cancelled, stream broken, read limit hit).
 		return ExecResponse{}, errors.Join(err, b.killWorker(context.WithoutCancel(ctx), taskID, kt.workerUID))
 	}
-	// Same rule as DockerBackend: artex-exec-wrap exits 124 when it enforces
+	// Same rule as DockerBackend: blackdragon-exec-wrap exits 124 when it enforces
 	// timeout_ms, but the command can exit 124 itself. Only the wrapper's timeout
 	// takes timeout_ms or longer. Its process-group kill misses setsid and
 	// double-fork descendants, so kill every worker-uid process (or the pod).
@@ -1262,7 +1262,7 @@ func (b *KubernetesBackend) Exec(ctx context.Context, taskID string, req ExecReq
 }
 
 // Kill terminates every worker-uid process in the task's worker pod (PID 1 excluded)
-// with artex-exec-wrap --kill-uid. If that fails, the worker pod is deleted so no
+// with blackdragon-exec-wrap --kill-uid. If that fails, the worker pod is deleted so no
 // process survives; /workspace stays on the volume for the next exec.
 func (b *KubernetesBackend) Kill(ctx context.Context, taskID string) error {
 	if err := kubeTaskID(taskID); err != nil {
@@ -1289,7 +1289,7 @@ func (b *KubernetesBackend) killWorker(ctx context.Context, taskID, uid string) 
 	}
 	kctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	_, _, _, code, err := b.podExec(kctx, kt.workerPod, []string{"/usr/local/bin/artex-exec-wrap", "--kill-uid", strconv.Itoa(WorkerUID)}, 4096)
+	_, _, _, code, err := b.podExec(kctx, kt.workerPod, []string{"/usr/local/bin/blackdragon-exec-wrap", "--kill-uid", strconv.Itoa(WorkerUID)}, 4096)
 	if err == nil && code == 0 {
 		return nil
 	}

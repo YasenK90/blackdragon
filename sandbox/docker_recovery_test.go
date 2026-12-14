@@ -25,14 +25,14 @@ func TestDockerRecoveredWorkerStartsAfterProxyReconciliation(t *testing.T) {
 				map[string]any{"Id": "old-proxy", "Labels": labels(ComponentProxy), "State": "exited"},
 				map[string]any{"Id": "old-worker", "Labels": labels(ComponentWorker), "State": "exited"},
 			})
-		case "GET /networks/artex-task-t1":
+		case "GET /networks/blackdragon-task-t1":
 			_ = json.NewEncoder(w).Encode(map[string]any{"Internal": true, "Labels": labels(ComponentWorker)})
 		case "GET /networks/egress-net":
 			_, _ = w.Write([]byte("{}"))
 		case "DELETE /containers/artex-egress-t1", "POST /networks/egress-net/connect":
 			w.WriteHeader(http.StatusNoContent)
 		case "POST /containers/create":
-			if name := r.URL.Query().Get("name"); name != "artex-egress-t1" {
+			if name := r.URL.Query().Get("name"); name != "blackdragon-egress-t1" {
 				t.Errorf("unexpected container creation: %s", name)
 				w.WriteHeader(http.StatusBadRequest)
 				return

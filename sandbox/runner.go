@@ -53,7 +53,7 @@ func NewRunnerServer(token, version string, backend Backend) (*RunnerServer, err
 	return rs, nil
 }
 
-// Handler returns the HTTP handler for artex-runner.
+// Handler returns the HTTP handler for blackdragon-runner.
 func (rs *RunnerServer) Handler() http.Handler { return rs.mux }
 
 func (rs *RunnerServer) withAuth(next http.HandlerFunc) http.HandlerFunc {

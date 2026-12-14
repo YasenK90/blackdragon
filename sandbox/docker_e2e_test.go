@@ -10,8 +10,8 @@ import (
 	"time"
 )
 
-// TestDockerSandboxE2EContainment exercises real artex-worker:local and
-// artex-egress-proxy:local containers via DockerBackend.
+// TestDockerSandboxE2EContainment exercises real blackdragon-worker:local and
+// blackdragon-egress-proxy:local containers via DockerBackend.
 // Enable with ARTEX_SANDBOX_DOCKER_TEST=1 after building the local images.
 func TestDockerSandboxE2EContainment(t *testing.T) {
 	if os.Getenv("ARTEX_SANDBOX_DOCKER_TEST") != "1" {
@@ -30,8 +30,8 @@ func TestDockerSandboxE2EContainment(t *testing.T) {
 		HostWorkspaceRoot: wsRoot,
 		AuditRoot:         auditRoot,
 		HostAuditRoot:     auditRoot,
-		TaskNetPrefix:     "artex-test-task-",
-		EgressNet:         "artex-test-egress-net",
+		TaskNetPrefix:     "blackdragon-test-task-",
+		EgressNet:         "blackdragon-test-egress-net",
 	})
 	ctx := context.Background()
 	if err := backend.Ping(ctx); err != nil {
@@ -43,7 +43,7 @@ func TestDockerSandboxE2EContainment(t *testing.T) {
 	t.Cleanup(func() {
 		_ = backend.Delete(context.Background(), taskA)
 		_ = backend.Delete(context.Background(), taskB)
-		backend.removeNetwork(context.Background(), "artex-test-egress-net")
+		backend.removeNetwork(context.Background(), "blackdragon-test-egress-net")
 	})
 
 	// Pre-create taskA workspace and proxy-only audit dir writable by uid 10001
@@ -237,7 +237,7 @@ func TestDockerSandboxE2EContainment(t *testing.T) {
 
 	// Verify ZERO non-PID-1 uid-10001 processes remain in the worker container (excluding our ps check itself).
 	psRes, err := backend.Exec(ctx, taskA, ExecRequest{
-		Argv:      []string{"bash", "-c", `ps -eo pid=,uid=,stat=,comm= | awk '$1 != 1 && $2 == 10001 && $3 !~ /^[ZX]/ && $4 != "artex-exec-wrap" && $4 != "bash" && $4 != "ps" && $4 != "awk" { print }'`},
+		Argv:      []string{"bash", "-c", `ps -eo pid=,uid=,stat=,comm= | awk '$1 != 1 && $2 == 10001 && $3 !~ /^[ZX]/ && $4 != "blackdragon-exec-wrap" && $4 != "bash" && $4 != "ps" && $4 != "awk" { print }'`},
 		Workdir:   "/workspace",
 		TimeoutMS: 15000,
 	})

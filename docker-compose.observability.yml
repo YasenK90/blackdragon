@@ -2,7 +2,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
 # A plain `docker compose up` is unchanged: nothing here is added unless the
 # overlay is included. Every host port is bound to 127.0.0.1 (local only). These
-# services join the base `default` network (to reach `artex:8787`) plus their own
+# services join the base `default` network (to reach `blackdragon:8787`) plus their own
 # `obs` network; none touches the target/egress network.
 #
 # Images are pinned by tag here; pin digests before production (see base compose).
@@ -10,7 +10,7 @@ services:
   # Point the app at the collector. With this overlay applied, the app emits OTLP
   # traces to otel-collector; without it, the endpoint is unset and tracing is a
   # no-op (internal/tracing).
-  artex:
+  blackdragon:
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     depends_on:
