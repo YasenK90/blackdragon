@@ -515,12 +515,12 @@ func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDoma
 			"Image": b.cfg.ProxyImage,
 			"User":  fmt.Sprintf("%d:%d", WorkerUID, WorkerGID),
 			"Env": []string{
-				"ARTEX_TASK_ID=" + taskID,
-				"ARTEX_SCOPE_DOMAINS=" + strings.Join(scopeDomains, ","),
-				"ARTEX_SCOPE_CIDRS=" + strings.Join(scopeCIDRs, ","),
-				fmt.Sprintf("ARTEX_PROXY_PORT=%d", DefaultProxyPort),
-				fmt.Sprintf("ARTEX_SOCKS_PORT=%d", DefaultSocksPort),
-				"ARTEX_EGRESS_LOG_PATH=/audit/egress.jsonl",
+				"BLACKDRAGON_TASK_ID=" + taskID,
+				"BLACKDRAGON_SCOPE_DOMAINS=" + strings.Join(scopeDomains, ","),
+				"BLACKDRAGON_SCOPE_CIDRS=" + strings.Join(scopeCIDRs, ","),
+				fmt.Sprintf("BLACKDRAGON_PROXY_PORT=%d", DefaultProxyPort),
+				fmt.Sprintf("BLACKDRAGON_SOCKS_PORT=%d", DefaultSocksPort),
+				"BLACKDRAGON_EGRESS_LOG_PATH=/audit/egress.jsonl",
 			},
 			"Labels": map[string]string{
 				LabelTask:      taskID,
@@ -539,7 +539,7 @@ func (b *DockerBackend) ensureTask(ctx context.Context, taskID string, scopeDoma
 			},
 		}
 		// Omit "Dns" when unset so the serialized spec stays byte-identical
-		// to the pre-feature form for ARTEX_TASK_DNS-less deployments.
+		// to the pre-feature form for BLACKDRAGON_TASK_DNS-less deployments.
 		if len(b.cfg.TaskDNS) > 0 {
 			proxySpec["HostConfig"].(map[string]any)["Dns"] = b.cfg.TaskDNS
 		}

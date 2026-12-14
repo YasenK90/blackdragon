@@ -5,11 +5,11 @@ WORKDIR /src
 COPY go.mod go.sum ./
 COPY sandbox/ ./sandbox/
 COPY cmd/blackdragon-runner/ ./cmd/blackdragon-runner/
-ARG ARTEX_VERSION=dev
+ARG BLACKDRAGON_VERSION=dev
 ARG TARGETOS=linux
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
-    -ldflags="-s -w -X main.version=${ARTEX_VERSION}" \
+    -ldflags="-s -w -X main.version=${BLACKDRAGON_VERSION}" \
     -o /out/blackdragon-runner ./cmd/blackdragon-runner
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e

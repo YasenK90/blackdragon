@@ -16,7 +16,7 @@ import (
 // the config file and /proc/<server-pid>/environ with root's rights.
 //
 // The drop is applied to the child, never to the server: SysProcAttr.Credential for
-// the processes ARTEX starts itself, and for the processes the Norma library starts
+// the processes BlackDragon starts itself, and for the processes the Norma library starts
 // (Bash, shell, MCP stdio) a shim in the same binary that drops and then execs the
 // real program. See execpriv_unix.go.
 

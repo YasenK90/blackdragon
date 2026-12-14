@@ -1,8 +1,8 @@
 // Package httpidentity defines the explicit identity for target-facing HTTP requests.
 package httpidentity
 
-// Ported from RuoJi6/ARTEX (AGPL-3.0) in the three-way merge.
-// Source: https://github.com/RuoJi6/ARTEX
+// Ported from RuoJi6/BlackDragon (AGPL-3.0) in the three-way merge.
+// Source: https://github.com/RuoJi6/BlackDragon
 
 import (
 	"crypto/rand"
@@ -44,7 +44,7 @@ var userAgents = [...]string{
 // sample when unset, empty or malformed. Call once per logical request and reuse
 // the selected value for redirects and retries.
 func UserAgent() string {
-	value := strings.Trim(os.Getenv("ARTEX_HTTP_USER_AGENT"), " ")
+	value := strings.Trim(os.Getenv("BLACKDRAGON_HTTP_USER_AGENT"), " ")
 	for _, c := range value {
 		if c < 32 || c > 126 {
 			return randomUserAgent(rand.Reader)

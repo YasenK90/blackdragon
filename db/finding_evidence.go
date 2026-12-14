@@ -1,7 +1,7 @@
 package db
 
 // Vulnerability evidence screenshot data layer (ported from AntiFox, AGPL-3.0;
-// keyed by findings.id instead of exploration node id to match ARTEX's finding
+// keyed by findings.id instead of exploration node id to match BlackDragon's finding
 // model). File bodies live under dataDir/report_assets/evidence/<finding_id>/;
 // this table only stores metadata. The findings page, the DOCX/MD reports and
 // the Markdown deliverable all share it.

@@ -53,19 +53,19 @@ jobs:
           path: server/webui/dist
       - name: Build and package with build.sh
         env:
-          ARTEX_TARGET_OS: ${{ matrix.goos }}
-          ARTEX_TARGET_ARCH: ${{ matrix.goarch }}
-          ARTEX_BUILD_VERSION: ${{ github.ref_name }}
-          ARTEX_SKIP_FRONTEND: "1"
-          ARTEX_SKIP_NPM_CI: "1"
+          BLACKDRAGON_TARGET_OS: ${{ matrix.goos }}
+          BLACKDRAGON_TARGET_ARCH: ${{ matrix.goarch }}
+          BLACKDRAGON_BUILD_VERSION: ${{ github.ref_name }}
+          BLACKDRAGON_SKIP_FRONTEND: "1"
+          BLACKDRAGON_SKIP_NPM_CI: "1"
           # UPX self-extracting ELF binaries crash on some Linux kernels, virtualization
           # setups, and security policies. Releases use Go linker trimming and zip
           # compression, prioritizing portability.
-          ARTEX_COMPRESS: "0"
-          ARTEX_PACKAGE: "1"
-          ARTEX_PACKAGE_DIR: dist
+          BLACKDRAGON_COMPRESS: "0"
+          BLACKDRAGON_PACKAGE: "1"
+          BLACKDRAGON_PACKAGE_DIR: dist
         run: |
-          ./build.sh --target "${ARTEX_TARGET_OS}/${ARTEX_TARGET_ARCH}"
+          ./build.sh --target "${BLACKDRAGON_TARGET_OS}/${BLACKDRAGON_TARGET_ARCH}"
       - name: Smoke test Linux amd64 binary
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: dist/blackdragon-linux-amd64/blackdragon -h
@@ -154,7 +154,7 @@ jobs:
 
   # ④ Sandbox images: the runner, the per-task worker and the egress proxy.
   # The panel image above is useless for agent execution without them when
-  # ARTEX_SANDBOX=required, so they are published from the same tag.
+  # BLACKDRAGON_SANDBOX=required, so they are published from the same tag.
   sandbox-images:
     runs-on: ubuntu-latest
     permissions:
@@ -194,8 +194,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            ARTEX_VERSION=${{ github.ref_name }}
-            ARTEX_REVISION=${{ github.sha }}
+            BLACKDRAGON_VERSION=${{ github.ref_name }}
+            BLACKDRAGON_REVISION=${{ github.sha }}
           provenance: true
           sbom: true
       - name: Verify the image pulls anonymously
@@ -258,8 +258,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            ARTEX_VERSION=${{ github.ref_name }}
-            ARTEX_REVISION=${{ github.sha }}
+            BLACKDRAGON_VERSION=${{ github.ref_name }}
+            BLACKDRAGON_REVISION=${{ github.sha }}
           provenance: true
           sbom: true
           cache-from: type=gha

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backup the ARTEX database (and optionally the data directory) with rotation.
+# Backup the BlackDragon database (and optionally the data directory) with rotation.
 #
 # Usage:
 #   scripts/backup.sh [--with-data] [--keep N] [--output-dir DIR]

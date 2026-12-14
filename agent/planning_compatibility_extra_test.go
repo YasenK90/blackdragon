@@ -12,7 +12,7 @@ import (
 // A provider failure on unchanged input is retried after 30 s, 5 min and
 // 30 min; the failure after the 30 min wait stops consuming provider calls
 // until new input or a Resume, like an empty round: a bounded retry budget,
-// not a 30 s retry forever. Needs PostgreSQL (ARTEX_PG_DSN); skipped without it.
+// not a 30 s retry forever. Needs PostgreSQL (BLACKDRAGON_PG_DSN); skipped without it.
 func TestPlanningPersistentFailureStopsUntilNewInput(t *testing.T) {
 	_, s, id := impactFixture(t)
 	provider := &impactProvider{response: func(context.Context, int, llm.CompletionRequest) (llm.Message, string, error) {

@@ -49,7 +49,7 @@ func TestComposeOverlayConfigHasInternalNetworkAndHardening(t *testing.T) {
 		t.Skip("docker CLI not available; static overlay assertions passed")
 	}
 	cmd := exec.Command("docker", "compose", "-f", baseFile, "-f", overlayFile, "config", "--format", "json")
-	cmd.Env = append(os.Environ(), "POSTGRES_PASSWORD=test", "ARTEX_RUNNER_TOKEN=testtoken")
+	cmd.Env = append(os.Environ(), "POSTGRES_PASSWORD=test", "BLACKDRAGON_RUNNER_TOKEN=testtoken")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("docker compose config failed: %v\n%s", err, out)
@@ -114,13 +114,13 @@ func TestComposeOverlayConfigHasInternalNetworkAndHardening(t *testing.T) {
 	if !hasHomeGhidra {
 		t.Fatalf("ghidra service must mount /home/ghidra tmpfs with uid=10001, got %v", ghidraSvc.Tmpfs)
 	}
-	artexSvc, ok := cfg.Services["artex"]
+	artexSvc, ok := cfg.Services["blackdragon"]
 	if !ok {
-		t.Fatalf("missing artex service in rendered compose config")
+		t.Fatalf("missing blackdragon service in rendered compose config")
 	}
 	_, hasDefault := artexSvc.Networks["default"]
 	_, hasInternal := artexSvc.Networks["ghidra-internal"]
 	if !hasDefault || !hasInternal {
-		t.Fatalf("artex service must attach to both default and ghidra-internal, got %+v", artexSvc.Networks)
+		t.Fatalf("blackdragon service must attach to both default and ghidra-internal, got %+v", artexSvc.Networks)
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const nnpShimHelperEnv = "ARTEX_NNP_SHIM_HELPER"
+const nnpShimHelperEnv = "BLACKDRAGON_NNP_SHIM_HELPER"
 
 // PR_SET_NO_NEW_PRIVS is per thread: the thread that sets it must be the one that
 // execs. This runs the real drop shim as root with GOMAXPROCS=1 and wraps

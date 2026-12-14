@@ -87,7 +87,7 @@ func TestCheckIsolationReportsEachExposure(t *testing.T) {
 	if err := os.WriteFile(secret, []byte("k"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ARTEX_ISOLATION_CANARY", "canary")
+	t.Setenv("BLACKDRAGON_ISOLATION_CANARY", "canary")
 	host, port := fakeTrustPG(t)
 	failures := checkIsolationAsExecutor(isolationProbeSpec{
 		UID: 10001, GID: 10001, ServerPID: os.Getpid(),
@@ -99,7 +99,7 @@ func TestCheckIsolationReportsEachExposure(t *testing.T) {
 		"not the executor uid 10001",
 		"Bash opened " + secret + " for reading (mode=-rw-------",
 		"Bash can create files in " + dir,
-		"ARTEX_ISOLATION_CANARY reached Bash",
+		"BLACKDRAGON_ISOLATION_CANARY reached Bash",
 		`database session as "artex"`,
 	} {
 		if !hasFailure(failures, want) {
@@ -150,9 +150,9 @@ func TestConnectWithoutPasswordRefused(t *testing.T) {
 // Against the real test database: the server's user without its password is
 // refused by PostgreSQL's authentication (it asks for the password on TCP).
 func TestConnectWithoutPasswordRealPG(t *testing.T) {
-	dsn := os.Getenv("ARTEX_PG_DSN")
+	dsn := os.Getenv("BLACKDRAGON_PG_DSN")
 	if dsn == "" {
-		t.Skip("ARTEX_PG_DSN not set")
+		t.Skip("BLACKDRAGON_PG_DSN not set")
 	}
 	spec := isolationSpec(ExecPrivilege{Enabled: true, UID: 10001, GID: 10001}, IsolationTargets{DSN: dsn})
 	if len(spec.DB) == 0 {

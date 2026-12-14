@@ -1,7 +1,7 @@
 package toolguard
 
-// Ported from RuoJi6/ARTEX (AGPL-3.0) in the three-way merge.
-// Source: https://github.com/RuoJi6/ARTEX
+// Ported from RuoJi6/BlackDragon (AGPL-3.0) in the three-way merge.
+// Source: https://github.com/RuoJi6/BlackDragon
 
 import (
 	"bytes"

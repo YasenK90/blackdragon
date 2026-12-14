@@ -9,8 +9,8 @@
 # `docker compose up -d --build` with docker-compose.yml in the meantime.
 #
 # Set POSTGRES_PASSWORD in .env. The images default to 0.7.1: an upgrade is an
-# explicit ARTEX_IMAGE_TAG edit, not an implicit `pull` of a moving tag (set
-# ARTEX_IMAGE_TAG=latest to opt back into floating images). The image carries the
+# explicit BLACKDRAGON_IMAGE_TAG edit, not an implicit `pull` of a moving tag (set
+# BLACKDRAGON_IMAGE_TAG=latest to opt back into floating images). The image carries the
 # built-in /app/skills; this file does not mount a host skills/ directory. To use
 # custom skills, copy them into a host directory and add
 # `- ./skills:/app/skills` to the blackdragon volumes.
@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
 
   blackdragon:
-    image: ghcr.io/baarai/blackdragon:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/baarai/blackdragon:${BLACKDRAGON_IMAGE_TAG:-0.7.1}
     # Agent processes run as an unprivileged executor (-exec-uid): no setuid program
     # or file capability may raise them back to root.
     security_opt:
@@ -57,44 +57,44 @@ services:
     environment:
       # Parts, not a pasted URL. PostgresDSN percent-encodes the password, so a
       # value with / ? % @ : or a space still connects.
-      ARTEX_PG_HOST: postgres
-      ARTEX_PG_PORT: "5432"
-      ARTEX_PG_USER: ${POSTGRES_USER:-blackdragon}
-      ARTEX_PG_PASSWORD: ${POSTGRES_PASSWORD:?Please set POSTGRES_PASSWORD in .env}
-      ARTEX_PG_DBNAME: ${POSTGRES_DB:-blackdragon}
-      ARTEX_PG_SSLMODE: disable
+      BLACKDRAGON_PG_HOST: postgres
+      BLACKDRAGON_PG_PORT: "5432"
+      BLACKDRAGON_PG_USER: ${POSTGRES_USER:-blackdragon}
+      BLACKDRAGON_PG_PASSWORD: ${POSTGRES_PASSWORD:?Please set POSTGRES_PASSWORD in .env}
+      BLACKDRAGON_PG_DBNAME: ${POSTGRES_DB:-blackdragon}
+      BLACKDRAGON_PG_SSLMODE: disable
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ARTEX_LLM_PROVIDER: ${ARTEX_LLM_PROVIDER:-}
-      ARTEX_LLM_MODEL: ${ARTEX_LLM_MODEL:-}
-      ARTEX_LLM_BASE_URL: ${ARTEX_LLM_BASE_URL:-}
-      ARTEX_LLM_PROXY: ${ARTEX_LLM_PROXY:-}
+      BLACKDRAGON_LLM_PROVIDER: ${BLACKDRAGON_LLM_PROVIDER:-}
+      BLACKDRAGON_LLM_MODEL: ${BLACKDRAGON_LLM_MODEL:-}
+      BLACKDRAGON_LLM_BASE_URL: ${BLACKDRAGON_LLM_BASE_URL:-}
+      BLACKDRAGON_LLM_PROXY: ${BLACKDRAGON_LLM_PROXY:-}
       # Exact host:port list the model-list fetch may reach on private addresses
       # (e.g. host.docker.internal:11434 for Ollama).
-      ARTEX_LLM_PRIVATE_ENDPOINTS: ${ARTEX_LLM_PRIVATE_ENDPOINTS:-}
-      ARTEX_JWT_KEY_DIR: /app/keys
+      BLACKDRAGON_LLM_PRIVATE_ENDPOINTS: ${BLACKDRAGON_LLM_PRIVATE_ENDPOINTS:-}
+      BLACKDRAGON_JWT_KEY_DIR: /app/keys
       # Optional: key for secrets at rest; empty = keys/secret.key (generated at
       # first start).
-      ARTEX_SECRET_KEY: ${ARTEX_SECRET_KEY:-}
-      ARTEX_TRUSTED_PROXIES: ${ARTEX_TRUSTED_PROXIES:-}
+      BLACKDRAGON_SECRET_KEY: ${BLACKDRAGON_SECRET_KEY:-}
+      BLACKDRAGON_TRUSTED_PROXIES: ${BLACKDRAGON_TRUSTED_PROXIES:-}
       # Untrusted-output boundary: on by default (empty = on); set 0 to disable.
-      ARTEX_UNTRUSTED_BOUNDARY: ${ARTEX_UNTRUSTED_BOUNDARY:-}
-      ARTEX_UPDATE_CHECK: ${ARTEX_UPDATE_CHECK:-}
+      BLACKDRAGON_UNTRUSTED_BOUNDARY: ${BLACKDRAGON_UNTRUSTED_BOUNDARY:-}
+      BLACKDRAGON_UPDATE_CHECK: ${BLACKDRAGON_UPDATE_CHECK:-}
       # Noise profile for target requests: off (default) | quiet | balanced | aggressive.
-      ARTEX_NOISE_PROFILE: ${ARTEX_NOISE_PROFILE:-}
-      ARTEX_TARGET_USER_AGENT: ${ARTEX_TARGET_USER_AGENT:-}
+      BLACKDRAGON_NOISE_PROFILE: ${BLACKDRAGON_NOISE_PROFILE:-}
+      BLACKDRAGON_TARGET_USER_AGENT: ${BLACKDRAGON_TARGET_USER_AGENT:-}
       # Hierarchical run budgets: unset or 0 = unlimited. See README.
-      ARTEX_TASK_BUDGET_TOKENS: ${ARTEX_TASK_BUDGET_TOKENS:-}
-      ARTEX_TASK_BUDGET_TURNS: ${ARTEX_TASK_BUDGET_TURNS:-}
-      ARTEX_INTENT_BUDGET_TOKENS: ${ARTEX_INTENT_BUDGET_TOKENS:-}
-      ARTEX_INTENT_BUDGET_TURNS: ${ARTEX_INTENT_BUDGET_TURNS:-}
+      BLACKDRAGON_TASK_BUDGET_TOKENS: ${BLACKDRAGON_TASK_BUDGET_TOKENS:-}
+      BLACKDRAGON_TASK_BUDGET_TURNS: ${BLACKDRAGON_TASK_BUDGET_TURNS:-}
+      BLACKDRAGON_INTENT_BUDGET_TOKENS: ${BLACKDRAGON_INTENT_BUDGET_TOKENS:-}
+      BLACKDRAGON_INTENT_BUDGET_TURNS: ${BLACKDRAGON_INTENT_BUDGET_TURNS:-}
       # Agent execution runs in disposable per-task worker containers. The
       # sandbox images are published beside the panel image.
-      ARTEX_SANDBOX: ${ARTEX_SANDBOX:-required}
-      ARTEX_RUNNER_URL: ${ARTEX_RUNNER_URL:-http://blackdragon-runner:8789}
-      ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
+      BLACKDRAGON_SANDBOX: ${BLACKDRAGON_SANDBOX:-required}
+      BLACKDRAGON_RUNNER_URL: ${BLACKDRAGON_RUNNER_URL:-http://blackdragon-runner:8789}
+      BLACKDRAGON_RUNNER_TOKEN: ${BLACKDRAGON_RUNNER_TOKEN:?Please set BLACKDRAGON_RUNNER_TOKEN in .env}
     ports:
-      - "${ARTEX_BIND_ADDR:-127.0.0.1}:8787:8787"
+      - "${BLACKDRAGON_BIND_ADDR:-127.0.0.1}:8787:8787"
       - "127.0.0.1:8788:8788"
     volumes:
       - ./data:/app/data
@@ -103,30 +103,30 @@ services:
     restart: unless-stopped
 
   blackdragon-runner:
-    image: ghcr.io/baarai/blackdragon-runner:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/baarai/blackdragon-runner:${BLACKDRAGON_IMAGE_TAG:-0.7.1}
     networks:
       - runner-net
     volumes:
       # Only the host side of the engine socket is configurable (rootless Podman
       # exposes it under XDG_RUNTIME_DIR, issue #742). The in-container path stays
       # fixed so every deployment dials the same socket from inside the runner.
-      - ${ARTEX_DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${BLACKDRAGON_DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
       - ./data/tasks:/app/data/tasks
       - ./data/egress-audit:/app/data/egress-audit
     environment:
       DOCKER_SOCK: /var/run/docker.sock
-      ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
-      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-ghcr.io/baarai/blackdragon-worker:${ARTEX_IMAGE_TAG:-0.7.1}}
-      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-ghcr.io/baarai/blackdragon-egress-proxy:${ARTEX_IMAGE_TAG:-0.7.1}}
-      ARTEX_WORKSPACE_ROOT: /app/data/tasks
-      ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-./data/tasks}
-      ARTEX_AUDIT_ROOT: /app/data/egress-audit
-      ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-./data/egress-audit}
-      ARTEX_TASK_NET_PREFIX: ${ARTEX_TASK_NET_PREFIX:-blackdragon-task-}
-      ARTEX_EGRESS_NET: ${ARTEX_EGRESS_NET:-egress-net}
-      ARTEX_TASK_DNS: ${ARTEX_TASK_DNS:-}
+      BLACKDRAGON_RUNNER_TOKEN: ${BLACKDRAGON_RUNNER_TOKEN:?Please set BLACKDRAGON_RUNNER_TOKEN in .env}
+      BLACKDRAGON_WORKER_IMAGE: ${BLACKDRAGON_WORKER_IMAGE:-ghcr.io/baarai/blackdragon-worker:${BLACKDRAGON_IMAGE_TAG:-0.7.1}}
+      BLACKDRAGON_EGRESS_PROXY_IMAGE: ${BLACKDRAGON_EGRESS_PROXY_IMAGE:-ghcr.io/baarai/blackdragon-egress-proxy:${BLACKDRAGON_IMAGE_TAG:-0.7.1}}
+      BLACKDRAGON_WORKSPACE_ROOT: /app/data/tasks
+      BLACKDRAGON_HOST_WORKSPACE_ROOT: ${BLACKDRAGON_HOST_WORKSPACE_ROOT:-./data/tasks}
+      BLACKDRAGON_AUDIT_ROOT: /app/data/egress-audit
+      BLACKDRAGON_HOST_AUDIT_ROOT: ${BLACKDRAGON_HOST_AUDIT_ROOT:-./data/egress-audit}
+      BLACKDRAGON_TASK_NET_PREFIX: ${BLACKDRAGON_TASK_NET_PREFIX:-blackdragon-task-}
+      BLACKDRAGON_EGRESS_NET: ${BLACKDRAGON_EGRESS_NET:-egress-net}
+      BLACKDRAGON_TASK_DNS: ${BLACKDRAGON_TASK_DNS:-}
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS -H \"Authorization: Bearer $$ARTEX_RUNNER_TOKEN\" http://127.0.0.1:8789/v1/health"]
+      test: ["CMD-SHELL", "curl -fsS -H \"Authorization: Bearer $$BLACKDRAGON_RUNNER_TOKEN\" http://127.0.0.1:8789/v1/health"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -136,18 +136,18 @@ services:
   # Images the runner instantiates per task. They are pulled with
   # `docker compose -f docker-compose.ghcr.yml --profile build-only pull`.
   blackdragon-worker:
-    image: ghcr.io/baarai/blackdragon-worker:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/baarai/blackdragon-worker:${BLACKDRAGON_IMAGE_TAG:-0.7.1}
     profiles: ["build-only"]
 
   blackdragon-egress-proxy:
-    image: ghcr.io/baarai/blackdragon-egress-proxy:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/baarai/blackdragon-egress-proxy:${BLACKDRAGON_IMAGE_TAG:-0.7.1}
     profiles: ["build-only"]
 
 networks:
   runner-net:
     internal: true
   egress-net:
-    name: ${ARTEX_EGRESS_NET:-egress-net}
+    name: ${BLACKDRAGON_EGRESS_NET:-egress-net}
     driver: bridge
 
 volumes:

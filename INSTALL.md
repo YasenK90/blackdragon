@@ -1,6 +1,6 @@
-# Install ARTEX
+# Install BlackDragon
 
-ARTEX is self-hosted. The supported setup is Docker Compose, which starts ARTEX and PostgreSQL
+BlackDragon is self-hosted. The supported setup is Docker Compose, which starts BlackDragon and PostgreSQL
 together. You need an LLM API key for exploration, but the console starts without one and you can
 add it later in the UI.
 
@@ -16,8 +16,8 @@ add it later in the UI.
   The checkout build stops at `failed to parse platform` when buildx is missing.
 - Rootless Podman works for the container engine when its API socket is reachable as a Unix socket.
   The runner always dials `/var/run/docker.sock` inside its container, and Compose mounts the host
-  side from `ARTEX_DOCKER_SOCK`; `install.sh` and `update.sh` resolve a rootless Podman socket
-  (`podman info`), validate it, and write it to `.env`. Set `ARTEX_DOCKER_SOCK` yourself for any other
+  side from `BLACKDRAGON_DOCKER_SOCK`; `install.sh` and `update.sh` resolve a rootless Podman socket
+  (`podman info`), validate it, and write it to `.env`. Set `BLACKDRAGON_DOCKER_SOCK` yourself for any other
   engine path. Task networking, cgroup limits and port publishing under rootless Podman are not
   verified yet (#742), so the scripts still warn rather than claiming full support.
 - PostgreSQL 16 is started by the Compose files. A local binary or a standalone container needs an
@@ -29,8 +29,8 @@ add it later in the UI.
 ## Option 1: one-click script, recommended
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/YasenK90/blackdragon.git
+cd BlackDragon
 ./install.sh
 ```
 
@@ -47,10 +47,10 @@ docker compose logs artex | grep "Setup token"
 ## Option 2: Docker Compose manual
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/YasenK90/blackdragon.git
+cd BlackDragon
 cp .env.example .env            # set POSTGRES_PASSWORD, optionally an LLM key
-# set ARTEX_RUNNER_TOKEN too: Compose refuses to start while it is empty
+# set BLACKDRAGON_RUNNER_TOKEN too: Compose refuses to start while it is empty
 # (openssl rand -hex 32)
 docker compose up -d --build
 docker compose logs artex | grep "Setup token"
@@ -86,7 +86,7 @@ migration of an existing `keys` and `data` directory.
 
 ### Access from another machine
 
-The console binds `127.0.0.1` by default. To reach it from Windows when ARTEX runs in WSL, from a
+The console binds `127.0.0.1` by default. To reach it from Windows when BlackDragon runs in WSL, from a
 remote server, or from another host, either keep the loopback binding and use a tunnel:
 
 ```bash
@@ -97,7 +97,7 @@ then open <http://localhost:8787> on your machine, or expose it deliberately:
 
 ```bash
 # .env
-ARTEX_BIND_ADDR=0.0.0.0
+BLACKDRAGON_BIND_ADDR=0.0.0.0
 ```
 
 ```bash
@@ -122,7 +122,7 @@ not the console afterwards.
 1. `docker compose ps` must show `postgres` and `artex` as running, not restarting.
 2. `docker compose port artex 8787` must show a mapping. If it prints nothing, you started the wrong
    Compose file or an override removed the ports.
-3. `curl -sS http://127.0.0.1:8787/api/health` on the Docker host. If it returns `{"ok":true}`, ARTEX
+3. `curl -sS http://127.0.0.1:8787/api/health` on the Docker host. If it returns `{"ok":true}`, BlackDragon
    is up and the problem is networking or the browser.
 4. Read the startup log: `docker compose logs --tail=120 artex`. Do not share the setup token.
 5. If the browser is not on the Docker host, see [Access from another machine](#access-from-another-machine).
@@ -137,7 +137,7 @@ Windows or 9p mount.
 ### SELinux denies access to `./data`, `./keys` or `./skills`
 
 On Fedora, RHEL, Rocky or Alma with SELinux enforcing, a bind mount needs a label. Layer the opt-in
-overlay, which applies private `:Z` labels so only the ARTEX container can read the keys:
+overlay, which applies private `:Z` labels so only the BlackDragon container can read the keys:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.selinux.yml up -d
@@ -167,13 +167,13 @@ ldd /usr/bin/bash
 
 Install bash if it is missing (`apt-get install -y bash` on Debian/Ubuntu, `apk add bash` on Alpine).
 If only `/bin/bash` exists, create the expected path with `ln -s /bin/bash /usr/bin/bash` as root, or
-use the official Docker image, which includes bash. Restart ARTEX after the fix.
+use the official Docker image, which includes bash. Restart BlackDragon after the fix.
 
 ### The top right says `dev`
 
 `dev` means the build carried no version stamp, not a different branch. A checkout built through
-`install.sh` or `update.sh` on current main stamps `ARTEX_VERSION` from `git describe` and
-`ARTEX_REVISION` from `git rev-parse HEAD`. To identify an older local build, run `git describe
+`install.sh` or `update.sh` on current main stamps `BLACKDRAGON_VERSION` from `git describe` and
+`BLACKDRAGON_REVISION` from `git rev-parse HEAD`. To identify an older local build, run `git describe
 --tags --always --dirty` or `git rev-parse HEAD` in the checkout it was built from. If the checkout is
 gone, the image ID and build date are the only remaining identifiers.
 

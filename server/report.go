@@ -1,7 +1,7 @@
 package server
 
 // Deliverable-grade report pipeline (ported from AntiFox under AGPL-3.0 and
-// adapted to ARTEX's findings-table model): async DOCX/Markdown generation
+// adapted to BlackDragon's findings-table model): async DOCX/Markdown generation
 // layered on top of the existing Markdown quick-view. POST /generate kicks off
 // generation, GET /status polls, GET /download serves the finished file. All
 // per-task, in-memory; a panic in the builder can't wedge the job.

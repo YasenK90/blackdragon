@@ -22,8 +22,8 @@ var (
 
 func ensureTestSecrets(t *testing.T, d *db.DB) {
 	t.Helper()
-	if os.Getenv("ARTEX_SECRET_KEY") == "" {
-		t.Setenv("ARTEX_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	if os.Getenv("BLACKDRAGON_SECRET_KEY") == "" {
+		t.Setenv("BLACKDRAGON_SECRET_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	}
 	testSecretsOnce.Do(func() {
 		dir := filepath.Join(os.TempDir(), "artex-agent-test-secrets")

@@ -1,8 +1,8 @@
 package server
 
 // Server-side RBAC enforcement (RedDragon Phase 2G, ported from AntiFox under
-// AGPL-3.0 and adapted to ARTEX's route table). Design:
-//   - legacy tokens (username "ARTEX", settings password) are admin-shaped and
+// AGPL-3.0 and adapted to BlackDragon's route table). Design:
+//   - legacy tokens (username "BlackDragon", settings password) are admin-shaped and
 //     never blocked — existing single-admin deployments behave identically;
 //   - admin role bypasses every check;
 //   - UNMAPPED routes pass (fail-open valve): an unmapped route must never lock

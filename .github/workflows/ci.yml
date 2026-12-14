@@ -73,7 +73,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      ARTEX_PG_DSN: postgres://blackdragon:testpass@localhost:5432/blackdragontest?sslmode=disable
+      BLACKDRAGON_PG_DSN: postgres://blackdragon:testpass@localhost:5432/blackdragontest?sslmode=disable
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -107,7 +107,7 @@ jobs:
         env:
           SQL_DSN: postgres://blackdragon:testpass@localhost:5432/blackdragontest_sqlscripts?sslmode=disable
         run: |
-          psql "$ARTEX_PG_DSN" -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE blackdragontest_sqlscripts'
+          psql "$BLACKDRAGON_PG_DSN" -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE blackdragontest_sqlscripts'
           psql "$SQL_DSN" -X -q -v ON_ERROR_STOP=1 -f db/schema.sql
           for f in db/migrations/*.sql; do psql "$SQL_DSN" -X -q -v ON_ERROR_STOP=1 -f "$f"; done
           psql "$SQL_DSN" -X -v ON_ERROR_STOP=1 -f scripts/sql/20261115-task-query-indexes.sql
@@ -119,7 +119,7 @@ jobs:
         # Its own database: the plain run above leaves rows behind and the db tests
         # are not idempotent across runs (duplicate llm_profiles names).
         env:
-          ARTEX_PG_DSN: postgres://blackdragon:testpass@localhost:5432/blackdragontest_race?sslmode=disable
+          BLACKDRAGON_PG_DSN: postgres://blackdragon:testpass@localhost:5432/blackdragontest_race?sslmode=disable
 
         run: >-
           go test -race -p 1 ./agent ./archivestore ./cmd/blackdragon ./config ./db ./evidence ./guard
@@ -157,7 +157,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      ARTEX_PG_DSN: postgres://blackdragon:testpass@localhost:5432/blackdragontest?sslmode=disable
+      BLACKDRAGON_PG_DSN: postgres://blackdragon:testpass@localhost:5432/blackdragontest?sslmode=disable
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0

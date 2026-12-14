@@ -174,8 +174,8 @@ func TestGateConstantExcludesTransient429And5xxAndErrors(t *testing.T) {
 
 func TestGateConstantCTFGoalAutoEnablesStrictWithoutEnv(t *testing.T) {
 	ResetGateConstantStrictMode()
-	t.Setenv("ARTEX_CTF_STRICT", "")
-	t.Setenv("ARTEX_GATE_CONSTANT_STRICT", "")
+	t.Setenv("BLACKDRAGON_CTF_STRICT", "")
+	t.Setenv("BLACKDRAGON_GATE_CONSTANT_STRICT", "")
 
 	d := testDB(t)
 	t.Cleanup(func() { _ = d.Close() })

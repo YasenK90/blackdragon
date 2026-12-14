@@ -48,7 +48,7 @@ func assessmentTaskContext(t *testing.T, id, reference string, origins ...string
 func TestAssessmentHTTPToolUserAgent(t *testing.T) {
 	prev := egress.CurrentProfile()
 	t.Cleanup(func() { egress.SetProfile(prev) })
-	t.Setenv("ARTEX_TARGET_USER_AGENT", legacyTestUA)
+	t.Setenv("BLACKDRAGON_TARGET_USER_AGENT", legacyTestUA)
 	legacy, ok := egress.ProfileByName("balanced")
 	if !ok {
 		t.Fatal("balanced noise profile unavailable")
@@ -218,8 +218,8 @@ func TestAssessmentStartupScopesCurrentTasks(t *testing.T) {
 	if err := os.WriteFile(cfgPath, execJSON(t, cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ARTEX_CONFIG", cfgPath)
-	t.Setenv("ARTEX_PG_DSN", dsn)
+	t.Setenv("BLACKDRAGON_CONFIG", cfgPath)
+	t.Setenv("BLACKDRAGON_PG_DSN", dsn)
 	prev := egress.CurrentProfile()
 	t.Cleanup(func() { egress.SetProfile(prev) })
 	m, err := NewManager(t.TempDir(), "")

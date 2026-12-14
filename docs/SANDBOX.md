@@ -1,4 +1,4 @@
-# ARTEX Sandbox MVP (`docker-compose.sandbox.yml`)
+# BlackDragon Sandbox MVP (`docker-compose.sandbox.yml`)
 
 The sandbox overlay separates the privileged **panel** (`artex`, holding
 PostgreSQL credentials, `jwt.key`, `secret.key`, `config.json`, and LLM keys)
@@ -8,12 +8,12 @@ from disposable per-task **worker** containers (`artex-worker:local`).
 
 1. **`artex` (panel)**: API, UI, DB-only tools (`report_finding`, `insert_assets`,
    `record_fact`). Never mounts `/var/run/docker.sock` and never executes agent
-   commands locally when `ARTEX_SANDBOX=required` (default).
+   commands locally when `BLACKDRAGON_SANDBOX=required` (default).
 2. **`artex-runner` (`:8789` on internal `runner-net`)**: The **only** service
-   mounting an engine socket. The host side comes from `ARTEX_DOCKER_SOCK` (default
+   mounting an engine socket. The host side comes from `BLACKDRAGON_DOCKER_SOCK` (default
    `/var/run/docker.sock`, set automatically for rootless Podman), and it is always
    mounted at `/var/run/docker.sock` inside the runner so that path is the only one
-   the runner ever dials. Requires `Authorization: Bearer $ARTEX_RUNNER_TOKEN`
+   the runner ever dials. Requires `Authorization: Bearer $BLACKDRAGON_RUNNER_TOKEN`
    on every endpoint including `GET /v1/health`. Creates and tracks one worker +
    one egress proxy per task by Docker label (`artex.task=<id>`).
 3. **`artex-worker-<id>` (`artex-worker:local`)**: Runs as `10001:10001`,
@@ -25,23 +25,23 @@ from disposable per-task **worker** containers (`artex-worker:local`).
    `artex-task-<id>` and `egress-net`. Enforces the task's domain suffix and CIDR
    allowlists (deny by default, blocking RFC1918, loopback, link-local, metadata
    endpoints `169.254.169.254`, `fd00:ec2::254`, `168.63.129.16`, `100.100.100.200`,
-   and IPv6 unless explicitly in `ARTEX_SCOPE_CIDRS`) on both HTTP/HTTPS CONNECT
+   and IPv6 unless explicitly in `BLACKDRAGON_SCOPE_CIDRS`) on both HTTP/HTTPS CONNECT
    (`:3128`) and SOCKS5 (`:1080`) with DNS pinning (no rebinding window).
-   `ARTEX_TASK_DNS` can pin the proxy's resolver; the worker never resolves
+   `BLACKDRAGON_TASK_DNS` can pin the proxy's resolver; the worker never resolves
    names. Logs one JSON line per connection to `/app/data/egress-audit/<id>/egress.jsonl` and stdout.
 
 ## Running with the sandbox
 
 The runner, worker and proxy are part of `docker-compose.yml` and
 `docker-compose.ghcr.yml`. `install.sh` and `update.sh` generate
-`ARTEX_RUNNER_TOKEN` and build the three images:
+`BLACKDRAGON_RUNNER_TOKEN` and build the three images:
 
 ```bash
 ./install.sh   # first install
 ./update.sh    # existing checkout
 ```
 
-Manual, from a source checkout (put `ARTEX_RUNNER_TOKEN` in `.env` once):
+Manual, from a source checkout (put `BLACKDRAGON_RUNNER_TOKEN` in `.env` once):
 
 ```bash
 docker compose build artex artex-runner
@@ -59,17 +59,17 @@ docker compose -f docker-compose.ghcr.yml up -d
 `docker-compose.sandbox.yml` is kept as a compatibility overlay; it is no longer
 required.
 
-## Breaking change: `ARTEX_SANDBOX=required` by default
+## Breaking change: `BLACKDRAGON_SANDBOX=required` by default
 
-Starting with this release, `ARTEX_SANDBOX` defaults to **`required`**. If
-`artex-runner` is unavailable, ARTEX refuses to start new tasks and pauses
+Starting with this release, `BLACKDRAGON_SANDBOX` defaults to **`required`**. If
+`artex-runner` is unavailable, BlackDragon refuses to start new tasks and pauses
 running tasks rather than falling back to local execution on the panel.
 
 To opt out explicitly in development (degraded mode — logs a prominent startup
 warning banner and records `sandbox=off` in every task event log):
 
 ```bash
-ARTEX_SANDBOX=off
+BLACKDRAGON_SANDBOX=off
 ```
 
 ### Tool availability in required mode
@@ -117,12 +117,12 @@ dedicated Docker host with the sandbox images built, enable the detached-child
 cleanup test with:
 
 ```bash
-ARTEX_SANDBOX_DOCKER_TEST=1 go test ./sandbox -run TestDockerTimeoutRemovesDetachedChild -v
+BLACKDRAGON_SANDBOX_DOCKER_TEST=1 go test ./sandbox -run TestDockerTimeoutRemovesDetachedChild -v
 ```
 
 - **Tamper-proof egress audit log**: `artex-egress-<id>` writes JSONL connection logs to a proxy-only bind mount (`/app/data/egress-audit/<id>/egress.jsonl`, mounted at `/audit:rw` inside the proxy) and stdout. The worker container only mounts `/app/data/tasks/<id>:/workspace:rw` and cannot read, truncate, or forge the egress audit log.
 - **Kernel-backed kill-switch (no agent-writable state)**: `artex-worker-<id>` runs `/usr/local/bin/artex-exec-wrap --init` as PID 1 (reaping all orphaned children). On `POST /v1/tasks/{id}/kill`, `artex-runner` executes `/usr/local/bin/artex-exec-wrap --kill-uid 10001` as uid `10001` (preserving `--cap-drop ALL`) scanning `/proc` directly (defeating `setsid`, `nohup`, nested double-forked daemons, `trap '' TERM`, and `/tmp` tampering), verifies zero non-PID-1 uid-10001 processes remain, and falls back to force-removing the worker container if any check fails.
-- **Browser & `WebFetch` containment**: In `ARTEX_SANDBOX=required` mode, local stdio MCP servers (including the default private browser MCP) are skipped on the panel; `WebFetch` enforces the task's `sandbox.EgressPolicy` on every URL, redirect hop, and pinned dial (with direct retry disabled); and the opt-in panel-hosted shared browser MCP is only attached when `target_gate` is enabled or an explicit egress proxy is configured, with every browser navigation URL gated against the task's `sandbox.EgressPolicy` (execution containment + scope-gated panel fetch/browser; full subresource browser network isolation requires running the shared browser behind `egress-guard` in `EGRESS_MODE=enforce`).
+- **Browser & `WebFetch` containment**: In `BLACKDRAGON_SANDBOX=required` mode, local stdio MCP servers (including the default private browser MCP) are skipped on the panel; `WebFetch` enforces the task's `sandbox.EgressPolicy` on every URL, redirect hop, and pinned dial (with direct retry disabled); and the opt-in panel-hosted shared browser MCP is only attached when `target_gate` is enabled or an explicit egress proxy is configured, with every browser navigation URL gated against the task's `sandbox.EgressPolicy` (execution containment + scope-gated panel fetch/browser; full subresource browser network isolation requires running the shared browser behind `egress-guard` in `EGRESS_MODE=enforce`).
 
 - **No scope drift (`approved_by_operator`)**: Only operator-approved `task_scope` rows (`approved_by_operator = true`, set exclusively via the operator API/UI or `TaskCreateOptions.CompanyIDs`) and operator `task_intercept_rules` grant sandbox egress to Bash, `WebFetch`, and the shared browser. Agent-added (`add_task_scope`), auto-added (`insert_assets`), and expanded rows are coverage-only (`approved_by_operator = false`). Tasks with no approved scope deny all egress by default.
 
@@ -140,10 +140,10 @@ ARTEX_SANDBOX_DOCKER_TEST=1 go test ./sandbox -run TestDockerTimeoutRemovesDetac
 
 ### Target-Gate Approval vs. Worker Egress (MVP Behavior)
 
-In `ARTEX_SANDBOX=required` mode, **target-gate approval only clears the tool-call approval gate; worker egress (as well as sandbox `WebFetch` and shared-browser navigation) still requires an operator-approved Task Scope entry (`POST /api/tasks/{id}/scope`) or a task allow rule.**
+In `BLACKDRAGON_SANDBOX=required` mode, **target-gate approval only clears the tool-call approval gate; worker egress (as well as sandbox `WebFetch` and shared-browser navigation) still requires an operator-approved Task Scope entry (`POST /api/tasks/{id}/scope`) or a task allow rule.**
 
 This behavior is surfaced explicitly rather than failing silently:
-- Approving a pending target-gate request via `POST /api/intercept/pending/{id}/decide` or `POST /api/intercept/pending/batch-decide` includes `sandbox_egress_note` in the JSON response when `ARTEX_SANDBOX=required`.
+- Approving a pending target-gate request via `POST /api/intercept/pending/{id}/decide` or `POST /api/intercept/pending/batch-decide` includes `sandbox_egress_note` in the JSON response when `BLACKDRAGON_SANDBOX=required`.
 - Every sandbox egress denial from the per-task proxy (`HTTP 403`), `WebFetch`, and the shared browser states verbatim that target-gate approval only clears the tool gate and directs the operator to approve the target in Task Scope.
 
 ### Upgrade Notes (Migration `0023`)

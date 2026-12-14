@@ -42,9 +42,9 @@ func TestMain(m *testing.M) {
 	db.SuffixTestDatabase("server")
 	// Fixed test key via env: NewManager's InitSecrets then writes no key file.
 	// Not in the sealed-environment helper process (envseal_linux_test.go): it must see
-	// the empty ARTEX_SECRET_KEY the parent test set.
-	if os.Getenv("ARTEX_SEAL_TEST_HELPER") != "1" {
-		os.Setenv("ARTEX_SECRET_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	// the empty BLACKDRAGON_SECRET_KEY the parent test set.
+	if os.Getenv("BLACKDRAGON_SEAL_TEST_HELPER") != "1" {
+		os.Setenv("BLACKDRAGON_SECRET_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
 	}
 	dsn, _, err := db.DSN()
 	if err != nil {
@@ -62,7 +62,7 @@ func TestMain(m *testing.M) {
 	os.Exit(run())
 }
 
-// skipWithoutDSN skips the test when neither ARTEX_PG_DSN nor a config file
+// skipWithoutDSN skips the test when neither BLACKDRAGON_PG_DSN nor a config file
 // supplies a database, so fixtures that t.Fatal on a NewManager error skip
 // instead of failing. A configured database that cannot be reached still fails.
 func skipWithoutDSN(t *testing.T) {

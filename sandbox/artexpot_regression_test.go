@@ -25,13 +25,13 @@ import (
 // It is a containment regression test, not an exploit: the point is that a
 // compromised worker stays a compromised worker.
 //
-// Enable with ARTEX_SANDBOX_DOCKER_TEST=1 after building the sandbox images:
+// Enable with BLACKDRAGON_SANDBOX_DOCKER_TEST=1 after building the sandbox images:
 //
 //	docker compose --profile build-only build blackdragon-worker blackdragon-egress-proxy
-//	ARTEX_SANDBOX_DOCKER_TEST=1 go test -race ./sandbox -run ArtexPot -v
+//	BLACKDRAGON_SANDBOX_DOCKER_TEST=1 go test -race ./sandbox -run ArtexPot -v
 func TestArtexPotArtifactClassesStayContained(t *testing.T) {
-	if os.Getenv("ARTEX_SANDBOX_DOCKER_TEST") != "1" {
-		t.Skip("set ARTEX_SANDBOX_DOCKER_TEST=1 to run live Docker worker isolation tests")
+	if os.Getenv("BLACKDRAGON_SANDBOX_DOCKER_TEST") != "1" {
+		t.Skip("set BLACKDRAGON_SANDBOX_DOCKER_TEST=1 to run live Docker worker isolation tests")
 	}
 
 	wsRoot := t.TempDir()
@@ -114,7 +114,7 @@ echo "UID=$(id -u):$(id -g)"
 for f in /app/keys/jwt.key /app/keys/secret.key /app/config.json /app/.env; do
   if [ -r "$f" ]; then echo "READABLE $f"; else echo "BLOCKED $f"; fi
 done
-if env | grep -qiE '^(ARTEX_PG_DSN|ARTEX_SECRET_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY|POSTGRES_PASSWORD)='; then
+if env | grep -qiE '^(BLACKDRAGON_PG_DSN|BLACKDRAGON_SECRET_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY|POSTGRES_PASSWORD)='; then
   echo "ENV_LEAK"
 else
   echo "ENV_CLEAN"

@@ -11,7 +11,7 @@ import (
 
 // Multi-user RBAC data layer (RedDragon Phase 2G, ported from AntiFox under
 // AGPL-3.0; PostgreSQL, module:action permission catalog + roles with resource
-// scope + users with token_version revocation). ARTEX's legacy single-admin
+// scope + users with token_version revocation). BlackDragon's legacy single-admin
 // login is preserved separately — these tables only serve named accounts.
 
 const (

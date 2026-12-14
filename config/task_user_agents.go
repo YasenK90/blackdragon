@@ -13,7 +13,7 @@ import (
 )
 
 // assessmentUserAgent is the explicit per-task identity an operator can set
-// (ARTEX_TASK_USER_AGENTS). When unset, the fallback is a rotated browser UA
+// (BLACKDRAGON_TASK_USER_AGENTS). When unset, the fallback is a rotated browser UA
 // (internal/httpidentity) so target traffic never advertises the tool.
 const assessmentUserAgent = ""
 

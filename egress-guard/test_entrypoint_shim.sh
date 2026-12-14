@@ -70,14 +70,14 @@ sed -e "s|LISTS=/etc/egress-guard|LISTS=$TMP/lists|" \
     "$DIR/entrypoint.sh" > "$TMP/entrypoint_test.sh"
 chmod +x "$TMP/entrypoint_test.sh"
 
-# Test 1: enforce with ARTEX_SUBNET6 keeps an active IPv6 DROP rule after remove_bootstrap_deny
+# Test 1: enforce with BLACKDRAGON_SUBNET6 keeps an active IPv6 DROP rule after remove_bootstrap_deny
 : > "$IP6_STATE"
 rm -f "$TMP/started"
 set +e
 PATH="$TMP/bin:$PATH" IPTABLES_BIN="$TMP/bin/iptables" IP6TABLES_BIN="$TMP/bin/ip6tables" \
   DNSMASQ_STARTED_FILE="$TMP/started" \
-  EGRESS_MODE=enforce ARTEX_SUBNET=172.31.250.0/24 ARTEX_GATEWAY=172.31.250.1 \
-  ARTEX_SUBNET6=fd00:artex::/64 \
+  EGRESS_MODE=enforce BLACKDRAGON_SUBNET=172.31.250.0/24 BLACKDRAGON_GATEWAY=172.31.250.1 \
+  BLACKDRAGON_SUBNET6=fd00:artex::/64 \
   bash "$TMP/entrypoint_test.sh" >/tmp/eg418_t1.log 2>&1
 set -e
 test -f "$TMP/started" || { echo "FAIL: dnsmasq did not start"; cat /tmp/eg418_t1.log; exit 1; }
@@ -93,8 +93,8 @@ echo "PASS: IPv6 DROP rule persists after remove_bootstrap_deny"
 set +e
 PATH="$TMP/bin:$PATH" IPTABLES_BIN="$TMP/bin/iptables" IP6TABLES_BIN="$TMP/bin/ip6tables" \
   FAIL_DNSMASQ_TEST=1 DNSMASQ_STARTED_FILE="$TMP/started2" \
-  EGRESS_MODE=enforce ARTEX_SUBNET=172.31.250.0/24 ARTEX_GATEWAY=172.31.250.1 \
-  ARTEX_SUBNET6=fd00:artex::/64 \
+  EGRESS_MODE=enforce BLACKDRAGON_SUBNET=172.31.250.0/24 BLACKDRAGON_GATEWAY=172.31.250.1 \
+  BLACKDRAGON_SUBNET6=fd00:artex::/64 \
   bash "$TMP/entrypoint_test.sh" >/tmp/eg418_t2.log 2>&1
 rc=$?
 set -e
@@ -121,8 +121,8 @@ echo "example.com" > "$TMP/lists/scope-domains.txt"
 set +e
 PATH="$TMP/bin:$PATH" IPTABLES_BIN="$TMP/bin/iptables" IP6TABLES_BIN="$TMP/bin/ip6tables" \
   DNSMASQ_STARTED_FILE="$TMP/started4" \
-  EGRESS_MODE="" ARTEX_SUBNET=172.31.250.0/24 ARTEX_GATEWAY=172.31.250.1 \
-  ARTEX_SUBNET6=fd00:artex::/64 \
+  EGRESS_MODE="" BLACKDRAGON_SUBNET=172.31.250.0/24 BLACKDRAGON_GATEWAY=172.31.250.1 \
+  BLACKDRAGON_SUBNET6=fd00:artex::/64 \
   bash "$TMP/entrypoint_test.sh" >"$TMP/t4.log" 2>&1
 set -e
 if ! grep -q "defaulting to EGRESS_MODE=enforce" "$TMP/t4.log"; then
@@ -138,7 +138,7 @@ echo "PASS: unset EGRESS_MODE defaults to enforce when scope lists exist"
 set +e
 PATH="$TMP/bin:$PATH" IPTABLES_BIN="$TMP/bin/iptables" IP6TABLES_BIN="$TMP/bin/ip6tables" \
   DNSMASQ_STARTED_FILE="$TMP/started5" \
-  EGRESS_MODE="" ARTEX_SUBNET=172.31.250.0/24 ARTEX_GATEWAY=172.31.250.1 \
+  EGRESS_MODE="" BLACKDRAGON_SUBNET=172.31.250.0/24 BLACKDRAGON_GATEWAY=172.31.250.1 \
   bash "$TMP/entrypoint_test.sh" >"$TMP/t5.log" 2>&1
 set -e
 if ! grep -q "WARNING: EGRESS_MODE=monitor" "$TMP/t5.log"; then

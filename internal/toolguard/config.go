@@ -2,8 +2,8 @@
 // for agent Bash commands and custom command/script tools.
 package toolguard
 
-// Ported from RuoJi6/ARTEX (AGPL-3.0) in the three-way merge.
-// Source: https://github.com/RuoJi6/ARTEX
+// Ported from RuoJi6/BlackDragon (AGPL-3.0) in the three-way merge.
+// Source: https://github.com/RuoJi6/BlackDragon
 
 import (
 	"fmt"
@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	EnvToolMemoryLimitMB = "ARTEX_TOOL_MEMORY_LIMIT_MB"
-	EnvToolTimeoutS      = "ARTEX_TOOL_TIMEOUT_S"
-	EnvToolPidsLimit     = "ARTEX_TOOL_PIDS_LIMIT"
-	EnvToolCgroupParent  = "ARTEX_TOOL_CGROUP_PARENT"
+	EnvToolMemoryLimitMB = "BLACKDRAGON_TOOL_MEMORY_LIMIT_MB"
+	EnvToolTimeoutS      = "BLACKDRAGON_TOOL_TIMEOUT_S"
+	EnvToolPidsLimit     = "BLACKDRAGON_TOOL_PIDS_LIMIT"
+	EnvToolCgroupParent  = "BLACKDRAGON_TOOL_CGROUP_PARENT"
 
 	DefaultToolMemoryLimitMB = 2048
 	DefaultToolTimeoutS      = 120

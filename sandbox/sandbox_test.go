@@ -25,7 +25,7 @@ import (
 
 func TestValidateEnvRejectsForbiddenPatternsAndOversizedValues(t *testing.T) {
 	forbidden := []string{
-		"ARTEX_PG_DSN", "ARTEX_RUNNER_TOKEN", "blackdragon_secret",
+		"BLACKDRAGON_PG_DSN", "BLACKDRAGON_RUNNER_TOKEN", "blackdragon_secret",
 		"OPENAI_API_KEY", "JWT_KEY", "AUTH_TOKEN", "DB_PASSWORD", "CLIENT_SECRET",
 		"PGHOST", "PGPASSWORD", "PGUSER",
 		"AWS_ACCESS_KEY_ID", "GCP_PROJECT", "AZURE_CLIENT_ID",
@@ -207,7 +207,7 @@ func TestEgressPolicyAndProxyAllowDenyAndDNSPinning(t *testing.T) {
 		"192.168.1.1",
 		"evil.example",
 		"rebind.allowed.example", // DNS rebinding to IMDS denied!
-		"ipv6.allowed.example",   // IPv6 denied unless in ARTEX_SCOPE_CIDRS!
+		"ipv6.allowed.example",   // IPv6 denied unless in BLACKDRAGON_SCOPE_CIDRS!
 	}
 	for _, h := range deniedHosts {
 		if _, err := polStrict.ResolveAndCheck(context.Background(), h); err == nil {
@@ -330,7 +330,7 @@ type composeProject struct {
 	} `json:"services"`
 }
 
-// composeRendered renders the sandbox overlay with any ARTEX_DOCKER_SOCK from
+// composeRendered renders the sandbox overlay with any BLACKDRAGON_DOCKER_SOCK from
 // the host environment removed, then appends extra env entries.
 func composeRendered(t *testing.T, extra ...string) composeProject {
 	t.Helper()
@@ -339,12 +339,12 @@ func composeRendered(t *testing.T, extra ...string) composeProject {
 	}
 	env := make([]string, 0, len(os.Environ())+3)
 	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, "ARTEX_DOCKER_SOCK=") {
+		if strings.HasPrefix(kv, "BLACKDRAGON_DOCKER_SOCK=") {
 			continue
 		}
 		env = append(env, kv)
 	}
-	env = append(env, "POSTGRES_PASSWORD=test", "ARTEX_RUNNER_TOKEN=testtoken")
+	env = append(env, "POSTGRES_PASSWORD=test", "BLACKDRAGON_RUNNER_TOKEN=testtoken")
 	env = append(env, extra...)
 	cmd := exec.Command("docker", "compose", "-f", "../docker-compose.yml", "-f", "../docker-compose.sandbox.yml", "config", "--format", "json")
 	cmd.Env = env
@@ -400,8 +400,8 @@ func TestComposeSandboxConfigBoundary(t *testing.T) {
 		t.Fatalf("runner-net must be internal: true, got %+v", cfg.Networks)
 	}
 	blackdragonSvc := cfg.Services["blackdragon"]
-	if blackdragonSvc.Environment["ARTEX_SANDBOX"] != "required" {
-		t.Fatalf("blackdragon ARTEX_SANDBOX = %q, want required", blackdragonSvc.Environment["ARTEX_SANDBOX"])
+	if blackdragonSvc.Environment["BLACKDRAGON_SANDBOX"] != "required" {
+		t.Fatalf("blackdragon BLACKDRAGON_SANDBOX = %q, want required", blackdragonSvc.Environment["BLACKDRAGON_SANDBOX"])
 	}
 	runnerSvc := cfg.Services["blackdragon-runner"]
 	if _, hasRunnerNet := runnerSvc.Networks["runner-net"]; len(runnerSvc.Networks) != 1 || !hasRunnerNet {
@@ -411,10 +411,10 @@ func TestComposeSandboxConfigBoundary(t *testing.T) {
 }
 
 // TestComposeRunnerSocketIsConfigurable covers the rootless Podman case (#742):
-// the host side follows ARTEX_DOCKER_SOCK while the in-container path does not.
+// the host side follows BLACKDRAGON_DOCKER_SOCK while the in-container path does not.
 func TestComposeRunnerSocketIsConfigurable(t *testing.T) {
 	const sock = "/run/user/1000/podman/podman.sock"
-	cfg := composeRendered(t, "ARTEX_DOCKER_SOCK="+sock)
+	cfg := composeRendered(t, "BLACKDRAGON_DOCKER_SOCK="+sock)
 	assertRunnerSocket(t, cfg, sock)
 }
 

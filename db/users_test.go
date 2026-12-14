@@ -39,15 +39,15 @@ func rerunUsersMigration(t *testing.T, d *DB, dsn string) *DB {
 
 func mustBreakGlass(t *testing.T, d *DB) *User {
 	t.Helper()
-	u, err := d.GetUserByUsername("ARTEX")
+	u, err := d.GetUserByUsername("BlackDragon")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if u == nil {
-		t.Fatal("ARTEX user missing after migration")
+		t.Fatal("BlackDragon user missing after migration")
 	}
 	if !u.IsBreakGlass || u.Source != UserSourceLocal || u.DisabledAt != nil {
-		t.Fatalf("ARTEX user = %+v, want an enabled local break-glass account", u)
+		t.Fatalf("BlackDragon user = %+v, want an enabled local break-glass account", u)
 	}
 	return u
 }

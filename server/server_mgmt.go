@@ -2439,7 +2439,7 @@ const maxModelRedirects = 5
 // host:port entries (for example "127.0.0.1:11434,host.docker.internal:11434")
 // that POST /api/llm/models may contact on loopback or private addresses.
 // Unset or empty enforces the strict public-only policy.
-const LLMPrivateEndpointsEnv = "ARTEX_LLM_PRIVATE_ENDPOINTS"
+const LLMPrivateEndpointsEnv = "BLACKDRAGON_LLM_PRIVATE_ENDPOINTS"
 
 type modelURLRefusalError struct {
 	msg string
@@ -2642,7 +2642,7 @@ func (g *modelURLGuard) blockDial(_, address string, _ syscall.RawConn) error {
 // validateURL validates a base_url candidate, proxy URL, or redirect target for
 // POST /api/llm/models. Only http and https URLs are permitted; hosts must
 // resolve strictly to public addresses unless their exact host:port is listed
-// in ARTEX_LLM_PRIVATE_ENDPOINTS. Errors never include resolved IP addresses.
+// in BLACKDRAGON_LLM_PRIVATE_ENDPOINTS. Errors never include resolved IP addresses.
 func (g *modelURLGuard) validateURL(ctx context.Context, rawURL, role string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {

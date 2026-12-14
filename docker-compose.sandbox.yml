@@ -1,4 +1,4 @@
-# ARTEX sandbox compatibility overlay.
+# BlackDragon sandbox compatibility overlay.
 #
 # Since 0.7.1 the runner, worker and egress proxy are part of
 # docker-compose.yml and docker-compose.ghcr.yml, so a plain
@@ -10,7 +10,7 @@
 # - blackdragon (panel): holds DB credentials, keys, LLM keys; never mounts docker.sock;
 #   routes every agent execution to blackdragon-runner over internal runner-net.
 # - blackdragon-runner: ONLY service mounting /var/run/docker.sock; listens on :8789 on
-#   runner-net only; requires Authorization: Bearer $ARTEX_RUNNER_TOKEN.
+#   runner-net only; requires Authorization: Bearer $BLACKDRAGON_RUNNER_TOKEN.
 # - blackdragon-worker / blackdragon-egress-proxy: built via compose, instantiated per task by
 #   blackdragon-runner on an isolated internal: true network blackdragon-task-<id>.
 services:
@@ -22,9 +22,9 @@ services:
       blackdragon-runner:
         condition: service_healthy
     environment:
-      ARTEX_SANDBOX: ${ARTEX_SANDBOX:-required}
-      ARTEX_RUNNER_URL: ${ARTEX_RUNNER_URL:-http://blackdragon-runner:8789}
-      ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
+      BLACKDRAGON_SANDBOX: ${BLACKDRAGON_SANDBOX:-required}
+      BLACKDRAGON_RUNNER_URL: ${BLACKDRAGON_RUNNER_URL:-http://blackdragon-runner:8789}
+      BLACKDRAGON_RUNNER_TOKEN: ${BLACKDRAGON_RUNNER_TOKEN:?Please set BLACKDRAGON_RUNNER_TOKEN in .env}
 
   blackdragon-runner:
     build:
@@ -37,23 +37,23 @@ services:
       # Only the host side of the engine socket is configurable (rootless Podman
       # exposes it under XDG_RUNTIME_DIR, issue #742). The in-container path stays
       # fixed so every deployment dials the same socket from inside the runner.
-      - ${ARTEX_DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${BLACKDRAGON_DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
       - ./data/tasks:/app/data/tasks
       - ./data/egress-audit:/app/data/egress-audit
     environment:
       DOCKER_SOCK: /var/run/docker.sock
-      ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
-      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-blackdragon-worker:local}
-      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-blackdragon-egress-proxy:local}
-      ARTEX_WORKSPACE_ROOT: /app/data/tasks
-      ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-./data/tasks}
-      ARTEX_AUDIT_ROOT: /app/data/egress-audit
-      ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-./data/egress-audit}
-      ARTEX_TASK_NET_PREFIX: ${ARTEX_TASK_NET_PREFIX:-blackdragon-task-}
-      ARTEX_EGRESS_NET: ${ARTEX_EGRESS_NET:-egress-net}
-      ARTEX_TASK_DNS: ${ARTEX_TASK_DNS:-}
+      BLACKDRAGON_RUNNER_TOKEN: ${BLACKDRAGON_RUNNER_TOKEN:?Please set BLACKDRAGON_RUNNER_TOKEN in .env}
+      BLACKDRAGON_WORKER_IMAGE: ${BLACKDRAGON_WORKER_IMAGE:-blackdragon-worker:local}
+      BLACKDRAGON_EGRESS_PROXY_IMAGE: ${BLACKDRAGON_EGRESS_PROXY_IMAGE:-blackdragon-egress-proxy:local}
+      BLACKDRAGON_WORKSPACE_ROOT: /app/data/tasks
+      BLACKDRAGON_HOST_WORKSPACE_ROOT: ${BLACKDRAGON_HOST_WORKSPACE_ROOT:-./data/tasks}
+      BLACKDRAGON_AUDIT_ROOT: /app/data/egress-audit
+      BLACKDRAGON_HOST_AUDIT_ROOT: ${BLACKDRAGON_HOST_AUDIT_ROOT:-./data/egress-audit}
+      BLACKDRAGON_TASK_NET_PREFIX: ${BLACKDRAGON_TASK_NET_PREFIX:-blackdragon-task-}
+      BLACKDRAGON_EGRESS_NET: ${BLACKDRAGON_EGRESS_NET:-egress-net}
+      BLACKDRAGON_TASK_DNS: ${BLACKDRAGON_TASK_DNS:-}
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS -H \"Authorization: Bearer $$ARTEX_RUNNER_TOKEN\" http://127.0.0.1:8789/v1/health"]
+      test: ["CMD-SHELL", "curl -fsS -H \"Authorization: Bearer $$BLACKDRAGON_RUNNER_TOKEN\" http://127.0.0.1:8789/v1/health"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -77,5 +77,5 @@ networks:
   runner-net:
     internal: true
   egress-net:
-    name: ${ARTEX_EGRESS_NET:-egress-net}
+    name: ${BLACKDRAGON_EGRESS_NET:-egress-net}
     driver: bridge

@@ -15,8 +15,8 @@ func TestNoiseProfileSettingHTTP(t *testing.T) {
 	skipWithoutDSN(t)
 	prev := egress.CurrentProfile()
 	t.Cleanup(func() { egress.SetProfile(prev) })
-	t.Setenv("ARTEX_NOISE_PROFILE", "quiet")
-	t.Setenv("ARTEX_TARGET_USER_AGENT", "artex-noise-test/1")
+	t.Setenv("BLACKDRAGON_NOISE_PROFILE", "quiet")
+	t.Setenv("BLACKDRAGON_TARGET_USER_AGENT", "artex-noise-test/1")
 
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {

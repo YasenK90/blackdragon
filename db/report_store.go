@@ -3,7 +3,7 @@ package db
 // Report management (ported from AntiFox, AGPL-3.0): org-level report settings
 // (singleton) + generated-report list + named cover/org templates. Settings
 // feed the report pipeline (company / logo / personnel / CVSS version) so
-// reports are customizable instead of using baked defaults. ARTEX task ids are
+// reports are customizable instead of using baked defaults. BlackDragon task ids are
 // strings, so task_id is TEXT here (AntiFox used BIGINT).
 
 import (

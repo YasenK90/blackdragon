@@ -1,7 +1,7 @@
 package server
 
 // Multi-user RBAC + audit endpoints (RedDragon Phase 2G, ported from AntiFox
-// under AGPL-3.0). ARTEX's legacy single-admin login (username "ARTEX",
+// under AGPL-3.0). BlackDragon's legacy single-admin login (username "BlackDragon",
 // settings-stored password) is preserved verbatim: it keeps issuing
 // admin-equivalent tokens and the bootstrap migrates that same hash into the
 // builtin admin account, so existing deployments behave identically. Named
@@ -16,7 +16,7 @@ import (
 )
 
 // bootstrapRBAC seeds the permission catalog + system roles and, when the
-// platform has no users yet, creates the builtin admin from ARTEX's legacy
+// platform has no users yet, creates the builtin admin from BlackDragon's legacy
 // settings password hash (so "admin" logs in with the same password). Idempotent.
 func (s *Server) bootstrapRBAC() {
 	if hash, ok, _ := s.m.pg.GetSetting(authPassKey); ok && hash != "" {

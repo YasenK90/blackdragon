@@ -44,7 +44,7 @@ import (
 //
 // No public resolvers are hardcoded: a host without /etc/resolv.conf and without
 // this setting keeps enrichment disabled.
-const dnsResolversEnv = "ARTEX_DNS_RESOLVERS"
+const dnsResolversEnv = "BLACKDRAGON_DNS_RESOLVERS"
 
 const resolvConfPath = "/etc/resolv.conf"
 
@@ -69,7 +69,7 @@ type Engine struct {
 	client *http.Client
 
 	// sandboxPolicy returns the task's egress policy while the panel runs in
-	// ARTEX_SANDBOX=required mode, nil otherwise. It is set once, before jobs.
+	// BLACKDRAGON_SANDBOX=required mode, nil otherwise. It is set once, before jobs.
 	sandboxPolicy func(context.Context) *sandbox.EgressPolicy
 
 	jobs   chan job
@@ -262,7 +262,7 @@ func buildClient(proxy func() string) *http.Client {
 }
 
 // SetSandboxPolicy installs the source of the task egress policy applied to
-// panel-side HTTP probes while ARTEX_SANDBOX=required. It must return nil when
+// panel-side HTTP probes while BLACKDRAGON_SANDBOX=required. It must return nil when
 // the sandbox is off; the probe then keeps the recording-proxy path. Set it once
 // at construction, before any job is enqueued.
 func (e *Engine) SetSandboxPolicy(policy func(context.Context) *sandbox.EgressPolicy) {

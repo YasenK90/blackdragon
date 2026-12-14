@@ -1046,10 +1046,10 @@ export const api = {
       throw new ApiError(t("HAR export failed: {error}", { error: msg }), r.status);
     }
     const blob = await r.blob();
-    const exported = Number(r.headers.get("X-ARTEX-HAR-Exported") ?? "0") || 0;
-    const matched = Number(r.headers.get("X-ARTEX-HAR-Matched") ?? "0") || 0;
-    const truncated = r.headers.get("X-ARTEX-HAR-Truncated") === "true";
-    const truncatedReason = r.headers.get("X-ARTEX-HAR-Truncated-Reason") ?? undefined;
+    const exported = Number(r.headers.get("X-BlackDragon-HAR-Exported") ?? "0") || 0;
+    const matched = Number(r.headers.get("X-BlackDragon-HAR-Matched") ?? "0") || 0;
+    const truncated = r.headers.get("X-BlackDragon-HAR-Truncated") === "true";
+    const truncatedReason = r.headers.get("X-BlackDragon-HAR-Truncated-Reason") ?? undefined;
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;

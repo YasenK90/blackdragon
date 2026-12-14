@@ -24,12 +24,12 @@ import (
 // Off by default: when unset/false, zero hooks are loaded and the proxy
 // follows the unchanged baseline path.
 const (
-	TamperHooksEnabledEnv   = "ARTEX_TAMPER_HOOKS_ENABLED"
+	TamperHooksEnabledEnv   = "BLACKDRAGON_TAMPER_HOOKS_ENABLED"
 	DefaultHookTimeout      = 25 * time.Millisecond
 	DefaultPhaseHookTimeout = 100 * time.Millisecond
 )
 
-// TamperHooksEnabledFromEnv reports whether ARTEX_TAMPER_HOOKS_ENABLED is truthy.
+// TamperHooksEnabledFromEnv reports whether BLACKDRAGON_TAMPER_HOOKS_ENABLED is truthy.
 func TamperHooksEnabledFromEnv() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(TamperHooksEnabledEnv))) {
 	case "1", "true", "yes", "on":

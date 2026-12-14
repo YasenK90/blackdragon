@@ -5,41 +5,40 @@ import (
 	"strings"
 )
 
-// The product was renamed ARTEX -> BlackDragon. Rather than rewrite ~130 env reads
-// across ~20 packages (import churn + cycle risk), MirrorEnvAliases copies every
-// BLACKDRAGON_<name> into its legacy ARTEX_<name> slot at process start when the
-// legacy name is unset. Every existing os.Getenv("ARTEX_<name>") then transparently
-// honors the new BLACKDRAGON_<name>, and old deployments keep working unchanged.
+// The product was renamed BlackDragon -> BlackDragon. The code now reads BLACKDRAGON_<x>.
+// MirrorEnvAliases seeds BLACKDRAGON_<x> from the legacy BLACKDRAGON_<x> at process start
+// when the new name is unset, so an existing deployment that still sets BLACKDRAGON_<x>
+// keeps working without editing its compose/.env.
 //
-// Precedence: an explicitly-set ARTEX_<name> still wins (never overwritten); otherwise
-// BLACKDRAGON_<name> seeds it.
+// Precedence: an explicitly-set BLACKDRAGON_<x> wins (never overwritten); otherwise
+// the legacy BLACKDRAGON_<x> seeds it.
 const (
 	envPrefix       = "BLACKDRAGON_"
 	legacyEnvPrefix = "ARTEX_"
 )
 
-// MirrorEnvAliases seeds ARTEX_<x> from BLACKDRAGON_<x> for every BLACKDRAGON_ var that
-// has no ARTEX_ counterpart set. Safe to call once at startup; idempotent.
+// MirrorEnvAliases seeds BLACKDRAGON_<x> from BLACKDRAGON_<x> for every legacy BLACKDRAGON_ var
+// with no BLACKDRAGON_ counterpart set. Safe to call once at startup; idempotent.
 func MirrorEnvAliases() {
 	for _, kv := range os.Environ() {
 		name, val, ok := strings.Cut(kv, "=")
-		if !ok || !strings.HasPrefix(name, envPrefix) {
+		if !ok || !strings.HasPrefix(name, legacyEnvPrefix) {
 			continue
 		}
-		suffix := strings.TrimPrefix(name, envPrefix)
+		suffix := strings.TrimPrefix(name, legacyEnvPrefix)
 		if suffix == "" {
 			continue
 		}
-		legacy := legacyEnvPrefix + suffix
-		if _, set := os.LookupEnv(legacy); set {
-			continue // an explicit legacy value wins
+		newName := envPrefix + suffix
+		if _, set := os.LookupEnv(newName); set {
+			continue // an explicit new-name value wins
 		}
-		_ = os.Setenv(legacy, val)
+		_ = os.Setenv(newName, val)
 	}
 }
 
 // E returns the environment value for <name>, preferring BLACKDRAGON_<name> and
-// falling back to ARTEX_<name>. Empty when neither is set.
+// falling back to BLACKDRAGON_<name>. Empty when neither is set.
 func E(name string) string {
 	if v, ok := os.LookupEnv(envPrefix + name); ok && v != "" {
 		return v

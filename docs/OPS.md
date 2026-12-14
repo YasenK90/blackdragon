@@ -1,4 +1,4 @@
-# ARTEX operations
+# BlackDragon operations
 
 ## 1. Startup
 
@@ -31,17 +31,17 @@ boundary and trusted proxies. No password or token value is ever logged there.
 
 | Setting | Resolution order | Code |
 | --- | --- | --- |
-| Config file | `ARTEX_CONFIG` → `./config.json` → `config.json` next to the binary | `config.Path` |
-| PostgreSQL DSN | `ARTEX_PG_DSN` → `ARTEX_PG_HOST` / `ARTEX_PG_PORT` / `ARTEX_PG_USER` / `ARTEX_PG_PASSWORD` / `ARTEX_PG_DBNAME` / `ARTEX_PG_SSLMODE` → `database.dsn` → assembled `host/port/user/password/dbname` | `config.PostgresDSN` |
-| Skill directory | `ARTEX_SKILL_DIR` → `skill_dir` → `<binary dir>/skills` | `config.SkillDir` |
-| JWT / secret key directory | `ARTEX_JWT_KEY_DIR` → `<binary dir>` (never the browsable data dir) | `config.KeyDir` |
-| Secret encryption key | `ARTEX_SECRET_KEY` → `<key dir>/secret.key` → newly generated key file | `db.InitSecrets` |
-| Noise profile | `ARTEX_NOISE_PROFILE` (`off` default; `quiet`, `balanced`, `aggressive`), also settable in UI | `egress.ProfileFromEnv` |
-| Untrusted-output boundary | on by default; `ARTEX_UNTRUSTED_BOUNDARY=0\|false\|off\|no` disables it | `agent/untrusted_boundary.go` |
-| Trusted proxies for login rate limit | `ARTEX_TRUSTED_PROXIES` (comma-separated IPs/CIDRs; empty trusts none) | `server.ParseTrustedProxies` |
-| Target user agent | `ARTEX_TARGET_USER_AGENT` (applied by non-`off` noise profiles) | `egress.ProfileByName` |
-| Budgets | `ARTEX_TASK_BUDGET_TOKENS` / `_TURNS`, `ARTEX_INTENT_BUDGET_TOKENS` / `_TURNS` | `agent/budget.go` |
-| Live model judge test | `ARTEX_REVIEW_LIVE_CONFIG` (opt-in integration test only) | `server/intercept_live_test.go` |
+| Config file | `BLACKDRAGON_CONFIG` → `./config.json` → `config.json` next to the binary | `config.Path` |
+| PostgreSQL DSN | `BLACKDRAGON_PG_DSN` → `BLACKDRAGON_PG_HOST` / `BLACKDRAGON_PG_PORT` / `BLACKDRAGON_PG_USER` / `BLACKDRAGON_PG_PASSWORD` / `BLACKDRAGON_PG_DBNAME` / `BLACKDRAGON_PG_SSLMODE` → `database.dsn` → assembled `host/port/user/password/dbname` | `config.PostgresDSN` |
+| Skill directory | `BLACKDRAGON_SKILL_DIR` → `skill_dir` → `<binary dir>/skills` | `config.SkillDir` |
+| JWT / secret key directory | `BLACKDRAGON_JWT_KEY_DIR` → `<binary dir>` (never the browsable data dir) | `config.KeyDir` |
+| Secret encryption key | `BLACKDRAGON_SECRET_KEY` → `<key dir>/secret.key` → newly generated key file | `db.InitSecrets` |
+| Noise profile | `BLACKDRAGON_NOISE_PROFILE` (`off` default; `quiet`, `balanced`, `aggressive`), also settable in UI | `egress.ProfileFromEnv` |
+| Untrusted-output boundary | on by default; `BLACKDRAGON_UNTRUSTED_BOUNDARY=0\|false\|off\|no` disables it | `agent/untrusted_boundary.go` |
+| Trusted proxies for login rate limit | `BLACKDRAGON_TRUSTED_PROXIES` (comma-separated IPs/CIDRs; empty trusts none) | `server.ParseTrustedProxies` |
+| Target user agent | `BLACKDRAGON_TARGET_USER_AGENT` (applied by non-`off` noise profiles) | `egress.ProfileByName` |
+| Budgets | `BLACKDRAGON_TASK_BUDGET_TOKENS` / `_TURNS`, `BLACKDRAGON_INTENT_BUDGET_TOKENS` / `_TURNS` | `agent/budget.go` |
+| Live model judge test | `BLACKDRAGON_REVIEW_LIVE_CONFIG` (opt-in integration test only) | `server/intercept_live_test.go` |
 
 Agent profiles, providers, notifications and other runtime settings live in the database
 and are edited in **System → LLM / Settings / Notify**, not in `config.json`.
@@ -69,7 +69,7 @@ no down migrations. An older binary refuses to start against a database that has
 migration it does not ship. To roll back an upgrade, take a dump before upgrading,
 then restore that dump into an empty database and start the previous release.
 
-When rehearsing a restore with v0.7.0, keep the ARTEX server stopped if the restored
+When rehearsing a restore with v0.7.0, keep the BlackDragon server stopped if the restored
 tasks and integrations must stay idle. This release has no read-only console mode.
 During startup the server starts the scheduler, restores eligible tasks,
 and starts tool discovery for enabled MCP servers with an empty tool cache.
@@ -81,7 +81,7 @@ copy in a read-only transaction.
 - **`jwt.key`** — signing key for the 7-day HS256 session tokens. Replacing it
   invalidates every existing session; all users must log in again. Existing key files
   are never overwritten by startup (`loadOrCreateJWTKey`).
-- **`secret.key`** (or `ARTEX_SECRET_KEY`) — AES-256-GCM key for API keys, MCP env,
+- **`secret.key`** (or `BLACKDRAGON_SECRET_KEY`) — AES-256-GCM key for API keys, MCP env,
   task credentials and captured auth headers. Startup never overwrites an existing key.
   If it changes, values sealed under the old key cannot be decrypted (the code returns
   an error rather than leaking ciphertext as plaintext). Re-enter those secrets in the
@@ -100,7 +100,7 @@ Plan a short maintenance window for either rotation.
 - `./scripts/backup.sh --help` — backup options.
 
 When Postgres is not configured, database-dependent tests skip themselves; that is
-expected. Set `ARTEX_PG_DSN` to run them. CI uses `go test -p 1 ./...` because test
+expected. Set `BLACKDRAGON_PG_DSN` to run them. CI uses `go test -p 1 ./...` because test
 packages share a Postgres service and use suffixed per-package databases
 (`SuffixTestDatabase`).
 
@@ -111,10 +111,10 @@ example after running unisolated or after an incident):
 
 ```bash
 # With PostgreSQL (re-encrypts all enc:v1:* rows and bumps auth.password_version atomically):
-ARTEX_PG_DSN="$ARTEX_PG_DSN" scripts/rotate-secrets.sh --key-dir ./keys
+BLACKDRAGON_PG_DSN="$BLACKDRAGON_PG_DSN" scripts/rotate-secrets.sh --key-dir ./keys
 
 # Inside Docker Compose:
-docker compose exec artex /app/scripts/rotate-secrets.sh --key-dir /app/keys --dsn "$ARTEX_PG_DSN" --artex-bin /app/artex
+docker compose exec artex /app/scripts/rotate-secrets.sh --key-dir /app/keys --dsn "$BLACKDRAGON_PG_DSN" --artex-bin /app/artex
 docker compose restart artex
 ```
 
@@ -127,5 +127,5 @@ What the script does:
    If the database transaction fails, neither key file changes.
 3. Atomically replaces `secret.key` and `jwt.key` via `mv` and `fsync`s the directory.
 4. Invalidates all existing JWT sessions (both by replacing `jwt.key` and by
-   incrementing `auth.password_version`). Restart ARTEX immediately afterwards so
+   incrementing `auth.password_version`). Restart BlackDragon immediately afterwards so
    the running server loads the new keys.

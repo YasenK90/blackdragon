@@ -1,13 +1,13 @@
 package db
 
 // finding_enrichment: AI-generated / human-edited structured vuln data that
-// overlays a raw finding row (keyed by findings.id — ARTEX's canonical finding
+// overlays a raw finding row (keyed by findings.id — BlackDragon's canonical finding
 // store). The finding row is never mutated — enrichment is a report/management
 // layer. JSONB columns are carried as json.RawMessage so this package stays
 // agnostic of the report types.
 //
 // Ported from AntiFox (AGPL-3.0, see LICENSE); keyed by finding id instead of
-// exploration node id to match ARTEX's findings-table model.
+// exploration node id to match BlackDragon's findings-table model.
 
 import (
 	"database/sql"

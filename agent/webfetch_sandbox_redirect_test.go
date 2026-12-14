@@ -66,7 +66,7 @@ func sandboxRedirectCtx() context.Context {
 	}))
 }
 
-// In ARTEX_SANDBOX=required mode, WebFetch through a proxy checks every
+// In BLACKDRAGON_SANDBOX=required mode, WebFetch through a proxy checks every
 // redirect hop against the task's egress policy: the sandbox dialer only sees
 // the proxy, so a hop to IMDS, a private address or an out-of-scope domain
 // must be refused before the proxy is asked for it.
@@ -113,7 +113,7 @@ func TestSandboxWebFetchProxyRedirectChecksEgressPolicy(t *testing.T) {
 	})
 }
 
-// Outside ARTEX_SANDBOX=required mode the WebFetch redirect handling is
+// Outside BLACKDRAGON_SANDBOX=required mode the WebFetch redirect handling is
 // unchanged: no egress policy applies, so the proxy is asked for the hop.
 func TestWebFetchProxyRedirectSandboxOffUnchanged(t *testing.T) {
 	pinNoiseOff(t)

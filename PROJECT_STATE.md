@@ -140,8 +140,8 @@ escape; dead cost readout wired (`llmrec.WithModelUsageSink`); husky pre-commit 
 - **VPN mode records intent.** Actual WireGuard routing is the deployment in `docs/egress-vpn.md`
   (separate compose file, same-namespace requirement). Proxies route real task traffic today.
 - **Server isolation is fail-closed.** Without Linux root + `-exec-uid`, the binary refuses to
-  start unless `ARTEX_ALLOW_UNISOLATED=1` (or `-dev-insecure-no-isolation`) — a development-only
-  opt-out. Also: the `ARTEX_SECRET_KEY` must match whatever sealed the target database, or
+  start unless `BLACKDRAGON_ALLOW_UNISOLATED=1` (or `-dev-insecure-no-isolation`) — a development-only
+  opt-out. Also: the `BLACKDRAGON_SECRET_KEY` must match whatever sealed the target database, or
   startup fails with `decrypt … authentication failed` (this is a DB/key mismatch, not a bug).
 
 ## 5. Remaining follow-ons (named, not built)

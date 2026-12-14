@@ -433,7 +433,7 @@ func (s *Server) interceptDecide(w http.ResponseWriter, r *http.Request) {
 
 // maxBatchDecide bounds one batch decision request.
 
-const sandboxGateApprovalNote = "Target-gate approval clears the tool approval gate only; in ARTEX_SANDBOX=required mode, worker egress still requires an operator-approved Task Scope entry (POST /api/tasks/{id}/scope) or task allow rule."
+const sandboxGateApprovalNote = "Target-gate approval clears the tool approval gate only; in BLACKDRAGON_SANDBOX=required mode, worker egress still requires an operator-approved Task Scope entry (POST /api/tasks/{id}/scope) or task allow rule."
 
 const maxBatchDecide = 100
 

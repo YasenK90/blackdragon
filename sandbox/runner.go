@@ -35,7 +35,7 @@ type RunnerServer struct {
 func NewRunnerServer(token, version string, backend Backend) (*RunnerServer, error) {
 	token = strings.TrimSpace(token)
 	if token == "" {
-		return nil, errors.New("ARTEX_RUNNER_TOKEN is required")
+		return nil, errors.New("BLACKDRAGON_RUNNER_TOKEN is required")
 	}
 	if version == "" {
 		version = "dev"

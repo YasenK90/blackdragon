@@ -8,8 +8,8 @@ services:
     environment:
       # Empty in .env falls back to the bundled sidecar. Point it at an external
       # sidecar to keep this one unused (the container still starts, harmlessly).
-      ARTEX_GHIDRA_URL: ${ARTEX_GHIDRA_URL:-http://ghidra:9090}
-      ARTEX_GHIDRA_API_KEY: ${ARTEX_GHIDRA_API_KEY:-}
+      BLACKDRAGON_GHIDRA_URL: ${BLACKDRAGON_GHIDRA_URL:-http://ghidra:9090}
+      BLACKDRAGON_GHIDRA_API_KEY: ${BLACKDRAGON_GHIDRA_API_KEY:-}
     networks:
       - default
       - ghidra-internal

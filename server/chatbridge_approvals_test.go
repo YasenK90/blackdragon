@@ -120,7 +120,7 @@ func TestChatBridgeApprovals(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.chatBridgeApprovalTick(ctx, fakeBridgeKind)
-	if edit := fake.edits[msg2.messageID]; !strings.Contains(edit, "Decided in ARTEX: blocked") {
+	if edit := fake.edits[msg2.messageID]; !strings.Contains(edit, "Decided in BlackDragon: blocked") {
 		t.Fatalf("edit after a web decision = %q", edit)
 	}
 	press(msg2.rows[0][0].Data, "100", msg2.messageID)

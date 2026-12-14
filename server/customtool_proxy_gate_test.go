@@ -108,7 +108,7 @@ func TestCustomHTTPOwnProxyGateOffUnchanged(t *testing.T) {
 	}
 }
 
-// ARTEX_SANDBOX=required with the gate on: the proxy is checked by the sandbox
+// BLACKDRAGON_SANDBOX=required with the gate on: the proxy is checked by the sandbox
 // egress policy only, as on c03939c1. A proxy inside the sandbox scope and
 // never approved in the gate is dialled, and no gate request opens on it.
 func TestSandboxHTTPToolGatedProxyUnchanged(t *testing.T) {

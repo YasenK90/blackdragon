@@ -81,15 +81,15 @@ func TestSandboxRequiredRoutesBashAndPausesWhenRunnerDown(t *testing.T) {
 		TaskDir:      "/app/data/tasks/77",
 		ScopeDomains: []string{"example.test"},
 	})
-	resp, err := agent.ExecInSandbox(ctx, []string{"bash", "-c", "id"}, "/app/data/tasks/77/i1", 30000, []string{"FOO=bar", "ARTEX_SECRET_KEY=leaked"})
+	resp, err := agent.ExecInSandbox(ctx, []string{"bash", "-c", "id"}, "/app/data/tasks/77/i1", 30000, []string{"FOO=bar", "BLACKDRAGON_SECRET_KEY=leaked"})
 	if err != nil || !strings.Contains(resp.Stdout, "10001") {
 		t.Fatalf("ExecInSandbox = %+v err=%v", resp, err)
 	}
 	if len(stub.execs) != 1 || stub.execs[0].Workdir != "/workspace/i1" {
 		t.Fatalf("unexpected runner request: %+v", stub.execs)
 	}
-	if _, leaked := stub.execs[0].Env["ARTEX_SECRET_KEY"]; leaked {
-		t.Fatalf("ARTEX_SECRET_KEY leaked into runner env: %+v", stub.execs[0].Env)
+	if _, leaked := stub.execs[0].Env["BLACKDRAGON_SECRET_KEY"]; leaked {
+		t.Fatalf("BLACKDRAGON_SECRET_KEY leaked into runner env: %+v", stub.execs[0].Env)
 	}
 
 	// Simulate runner down -> must fail closed and trigger pause callback (no local fallback).
@@ -132,7 +132,7 @@ func TestSandboxOffLogsLoudBanner(t *testing.T) {
 	out := captureLog(t, func() {
 		LogSandboxOffBanner()
 	})
-	for _, want := range []string{"SANDBOX IS OFF", "ARTEX_SANDBOX=off", "DEGRADED MODE"} {
+	for _, want := range []string{"SANDBOX IS OFF", "BLACKDRAGON_SANDBOX=off", "DEGRADED MODE"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("LogSandboxOffBanner missing %q:\n%s", want, out)
 		}
@@ -164,7 +164,7 @@ func TestSandboxCustomCommandRoutesThroughRunner(t *testing.T) {
 }
 
 // TestSandboxSharedBrowserBlocksNonScopeNavigation verifies that in
-// ARTEX_SANDBOX=required mode sharedBrowserTool blocks navigation to non-scope
+// BLACKDRAGON_SANDBOX=required mode sharedBrowserTool blocks navigation to non-scope
 // IPs (IMDS, 1.1.1.1, RFC1918, loopback) and non-HTTP schemes before calling
 // the underlying browser MCP, while permitting in-scope URLs.
 func TestSandboxSharedBrowserBlocksNonScopeNavigation(t *testing.T) {
@@ -230,9 +230,9 @@ func TestSandboxSharedBrowserBlocksNonScopeNavigation(t *testing.T) {
 // sandbox egress allowlist, and that attributed company assets do not: the agent
 // can write assets, so an asset host needs its own company or task scope rule.
 func TestTaskSandboxRunInfoIncludesCompanyScope(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("ARTEX_PG_DSN"))
+	dsn := strings.TrimSpace(os.Getenv("BLACKDRAGON_PG_DSN"))
 	if dsn == "" {
-		t.Skip("ARTEX_PG_DSN not set")
+		t.Skip("BLACKDRAGON_PG_DSN not set")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

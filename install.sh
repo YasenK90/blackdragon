@@ -28,18 +28,18 @@ set_env(){
 }
 
 # stamp_version records the commit the image or binary is built from. Without it
-# docker-compose.yml passes ARTEX_VERSION=dev and every local install reports the
+# docker-compose.yml passes BLACKDRAGON_VERSION=dev and every local install reports the
 # same meaningless version in the UI and the startup banner.
 stamp_version(){
   if ! command -v git >/dev/null 2>&1 || ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    warn "not a git working copy: leaving ARTEX_VERSION in .env unchanged"
+    warn "not a git working copy: leaving BLACKDRAGON_VERSION in .env unchanged"
     return 0
   fi
   BUILD_VERSION="$(git describe --tags --always --dirty 2>/dev/null || git rev-parse --short HEAD)"
   BUILD_REVISION="$(git rev-parse HEAD 2>/dev/null || true)"
   if [ -f .env ]; then
-    set_env ARTEX_VERSION "$BUILD_VERSION"
-    [ -n "$BUILD_REVISION" ] && set_env ARTEX_REVISION "$BUILD_REVISION"
+    set_env BLACKDRAGON_VERSION "$BUILD_VERSION"
+    [ -n "$BUILD_REVISION" ] && set_env BLACKDRAGON_REVISION "$BUILD_REVISION"
   fi
   ok "Build identity: ${BUILD_VERSION}${BUILD_REVISION:+ (${BUILD_REVISION:0:12})}"
 }
@@ -54,14 +54,14 @@ normalize_env(){
   ok ".env converted from CRLF to LF"
 }
 
-# ensure_runner_token fills ARTEX_RUNNER_TOKEN in .env once. The panel and the
+# ensure_runner_token fills BLACKDRAGON_RUNNER_TOKEN in .env once. The panel and the
 # runner authenticate the internal execution API with it; an empty value makes
 # the panel fail closed, so the token is generated with the rest of the setup.
 ensure_runner_token(){
   [ -f .env ] || return 0
-  grep -q '^ARTEX_RUNNER_TOKEN=[^[:space:]]' .env && return 0
-  set_env ARTEX_RUNNER_TOKEN "$(rand)"
-  ok "ARTEX_RUNNER_TOKEN generated"
+  grep -q '^BLACKDRAGON_RUNNER_TOKEN=[^[:space:]]' .env && return 0
+  set_env BLACKDRAGON_RUNNER_TOKEN "$(rand)"
+  ok "BLACKDRAGON_RUNNER_TOKEN generated"
 }
 
 # json_str prints $1 as a JSON string literal: backslash, double quote and the
@@ -253,7 +253,7 @@ persist_docker_sock(){
   if [ "$DOCKER_SOCK_RESOLVED" = "/var/run/docker.sock" ]; then
     return 0
   fi
-  set_env ARTEX_DOCKER_SOCK "$DOCKER_SOCK_RESOLVED"
+  set_env BLACKDRAGON_DOCKER_SOCK "$DOCKER_SOCK_RESOLVED"
   ok "Docker API socket: $DOCKER_SOCK_RESOLVED"
 }
 

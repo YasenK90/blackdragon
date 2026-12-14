@@ -12,16 +12,16 @@ const (
 	ModeRequired = "required"
 	ModeOff      = "off"
 
-	EnvSandboxMode   = "ARTEX_SANDBOX"
-	EnvRunnerURL     = "ARTEX_RUNNER_URL"
-	EnvRunnerToken   = "ARTEX_RUNNER_TOKEN"
-	EnvWorkerImage   = "ARTEX_WORKER_IMAGE"
-	EnvProxyImage    = "ARTEX_EGRESS_PROXY_IMAGE"
-	EnvWorkspaceRoot = "ARTEX_WORKSPACE_ROOT"
-	EnvAuditRoot     = "ARTEX_AUDIT_ROOT"
-	EnvTaskNetPrefix = "ARTEX_TASK_NET_PREFIX"
-	EnvEgressNet     = "ARTEX_EGRESS_NET"
-	EnvRunnerBackend = "ARTEX_RUNNER_BACKEND"
+	EnvSandboxMode   = "BLACKDRAGON_SANDBOX"
+	EnvRunnerURL     = "BLACKDRAGON_RUNNER_URL"
+	EnvRunnerToken   = "BLACKDRAGON_RUNNER_TOKEN"
+	EnvWorkerImage   = "BLACKDRAGON_WORKER_IMAGE"
+	EnvProxyImage    = "BLACKDRAGON_EGRESS_PROXY_IMAGE"
+	EnvWorkspaceRoot = "BLACKDRAGON_WORKSPACE_ROOT"
+	EnvAuditRoot     = "BLACKDRAGON_AUDIT_ROOT"
+	EnvTaskNetPrefix = "BLACKDRAGON_TASK_NET_PREFIX"
+	EnvEgressNet     = "BLACKDRAGON_EGRESS_NET"
+	EnvRunnerBackend = "BLACKDRAGON_RUNNER_BACKEND"
 
 	BackendDocker     = "docker"
 	BackendKubernetes = "kubernetes"
@@ -118,7 +118,7 @@ type PanelConfig struct {
 	RunnerToken string
 }
 
-// ModeFromEnv reads ARTEX_SANDBOX. Unset/empty defaults to "required".
+// ModeFromEnv reads BLACKDRAGON_SANDBOX. Unset/empty defaults to "required".
 func ModeFromEnv() (string, error) {
 	raw := strings.ToLower(strings.TrimSpace(os.Getenv(EnvSandboxMode)))
 	switch raw {
@@ -131,7 +131,7 @@ func ModeFromEnv() (string, error) {
 	}
 }
 
-// PanelConfigFromEnv parses panel sandbox env vars (ARTEX_SANDBOX, ARTEX_RUNNER_URL, ARTEX_RUNNER_TOKEN).
+// PanelConfigFromEnv parses panel sandbox env vars (BLACKDRAGON_SANDBOX, BLACKDRAGON_RUNNER_URL, BLACKDRAGON_RUNNER_TOKEN).
 func PanelConfigFromEnv() (PanelConfig, error) {
 	mode, err := ModeFromEnv()
 	if err != nil {

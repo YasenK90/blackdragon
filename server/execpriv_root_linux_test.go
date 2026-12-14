@@ -761,7 +761,7 @@ func checkExecutorEnv(t *testing.T, path, out, home string, want ...string) {
 			t.Errorf("%s: %s crossed to the executor", path, k)
 		}
 	}
-	for _, k := range []string{"ARTEX_ISOLATION_CANARY", "OPENAI_API_KEY", envExecKeep} {
+	for _, k := range []string{"BLACKDRAGON_ISOLATION_CANARY", "OPENAI_API_KEY", envExecKeep} {
 		if _, ok := got[k]; ok {
 			t.Errorf("%s: %s reached the executor", path, k)
 		}
@@ -786,7 +786,7 @@ func slicesContains(s []string, v string) bool {
 // configured env of an MCP server) does. A nested shell keeps what the agent set.
 func TestExecutorEnvAllowlistAsRoot(t *testing.T) {
 	f := newExecRootFixture(t)
-	t.Setenv("ARTEX_ISOLATION_CANARY", "canary-value")
+	t.Setenv("BLACKDRAGON_ISOLATION_CANARY", "canary-value")
 	t.Setenv("OPENAI_API_KEY", "sk-canary")
 	if err := InstallBashShim(f.priv); err != nil {
 		t.Fatal(err)

@@ -30,7 +30,7 @@ import (
 const (
 	secretPrefix  = "enc:v1:"
 	sealedJSONKey = "__artex_enc"
-	secretKeyEnv  = "ARTEX_SECRET_KEY"
+	secretKeyEnv  = "BLACKDRAGON_SECRET_KEY"
 	secretKeyFile = "secret.key"
 )
 
@@ -286,7 +286,7 @@ func parseSecretKey(s string) ([]byte, error) {
 	return nil, errors.New("must be 32 bytes, base64 or hex encoded")
 }
 
-// InitSecrets loads the key (ARTEX_SECRET_KEY, else keyDir/secret.key, else a new
+// InitSecrets loads the key (BLACKDRAGON_SECRET_KEY, else keyDir/secret.key, else a new
 // one, refused when encrypted data exists) and encrypts legacy plaintext, under
 // the schema advisory lock so concurrent instances backfill once.
 func (d *DB) InitSecrets(keyDir string) error {

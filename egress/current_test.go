@@ -74,7 +74,7 @@ func (r *recordRT) RoundTrip(req *http.Request) (*http.Response, error) {
 // Off stays a strict passthrough, through Transport and Dynamic alike.
 func TestOffIsPassthroughAfterSetProfile(t *testing.T) {
 	keepProfile(t)
-	t.Setenv("ARTEX_TARGET_USER_AGENT", "artex-test/1")
+	t.Setenv("BLACKDRAGON_TARGET_USER_AGENT", "artex-test/1")
 	off, ok := ProfileByName("OFF")
 	if !ok || off.Name != "off" || off.UserAgent != "" {
 		t.Fatalf("ProfileByName(OFF) = %+v %v", off, ok)

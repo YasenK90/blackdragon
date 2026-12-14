@@ -18,7 +18,7 @@ func TestConfigSnapshotSerializesRedactedDSN(t *testing.T) {
 		Version:         "test",
 		ConfigFileFound: true,
 		PGDSN:           redacted,
-		PGDSNSource:     "environment variable ARTEX_PG_DSN",
+		PGDSNSource:     "environment variable BLACKDRAGON_PG_DSN",
 		TrustedProxies:  []string{},
 	}
 	b, err := json.Marshal(s)

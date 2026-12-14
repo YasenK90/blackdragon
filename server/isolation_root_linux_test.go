@@ -46,17 +46,17 @@ func newIsolationRootFixture(t *testing.T) *isolationRootFixture {
 }
 
 func (f *isolationRootFixture) targets() IsolationTargets {
-	return IsolationTargets{DataDir: f.data, KeyDir: f.keyDir, ConfigPath: f.config, DSN: os.Getenv("ARTEX_PG_DSN")}
+	return IsolationTargets{DataDir: f.data, KeyDir: f.keyDir, ConfigPath: f.config, DSN: os.Getenv("BLACKDRAGON_PG_DSN")}
 }
 
 // The deployment the self-test is for: root server, executor drop, shim, root-only
-// keys and config. It passes, through the real Bash shim, and with ARTEX_PG_DSN set
+// keys and config. It passes, through the real Bash shim, and with BLACKDRAGON_PG_DSN set
 // it also finds that the executor cannot open a session on that database without
 // the password (PostgreSQL asks for one on TCP).
 func TestIsolationSelfTestPassesAsRoot(t *testing.T) {
 	f := newIsolationRootFixture(t)
-	if os.Getenv("ARTEX_PG_DSN") == "" {
-		t.Log("ARTEX_PG_DSN unset: the database check is not exercised")
+	if os.Getenv("BLACKDRAGON_PG_DSN") == "" {
+		t.Log("BLACKDRAGON_PG_DSN unset: the database check is not exercised")
 	}
 	if err := IsolationSelfTest(f.priv, f.targets()); err != nil {
 		t.Fatalf("self-test on an isolated setup: %v", err)

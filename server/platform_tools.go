@@ -371,7 +371,7 @@ func (s *Server) toolCreateMCP() actool.CoreTool {
 				return actool.Errorf("name / transport are required"), nil
 			}
 			if sandboxBlocksStdioMCP(a.toDB()) {
-				return actool.Errorf("stdio MCP servers are unavailable while ARTEX_SANDBOX=required; use an HTTP/SSE MCP server or set ARTEX_SANDBOX=off"), nil
+				return actool.Errorf("stdio MCP servers are unavailable while BLACKDRAGON_SANDBOX=required; use an HTTP/SSE MCP server or set BLACKDRAGON_SANDBOX=off"), nil
 			}
 			id, err := s.m.pg.SaveMCP(a.toDB())
 			if err != nil {
@@ -391,7 +391,7 @@ func (s *Server) toolUpdateMCP() actool.CoreTool {
 				return actool.Errorf("id is required"), nil
 			}
 			if sandboxBlocksStdioMCP(a.toDB()) {
-				return actool.Errorf("stdio MCP servers are unavailable while ARTEX_SANDBOX=required; use an HTTP/SSE MCP server or set ARTEX_SANDBOX=off"), nil
+				return actool.Errorf("stdio MCP servers are unavailable while BLACKDRAGON_SANDBOX=required; use an HTTP/SSE MCP server or set BLACKDRAGON_SANDBOX=off"), nil
 			}
 			if _, err := s.m.pg.SaveMCP(a.toDB()); err != nil {
 				return actool.Errorf(err.Error()), nil

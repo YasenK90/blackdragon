@@ -293,69 +293,69 @@ func (b *KubernetesBackend) Namespace() string { return b.cfg.Namespace }
 
 // KubeConfigFromEnv reads the Kubernetes backend settings:
 //
-//	ARTEX_KUBE_NAMESPACE            namespace for task pods (default: the runner's own)
-//	ARTEX_KUBE_DATA_CLAIM           shared data PersistentVolumeClaim (required)
-//	ARTEX_KUBE_TASKS_SUBPATH        default "tasks"
-//	ARTEX_KUBE_AUDIT_SUBPATH        default "egress-audit"
-//	ARTEX_KUBE_IMAGE_PULL_POLICY    default IfNotPresent
-//	ARTEX_KUBE_RUNTIME_CLASS        optional RuntimeClass (gvisor, kata, ...)
-//	ARTEX_KUBE_SERVICE_ACCOUNT      service account for task pods (token never mounted)
-//	ARTEX_KUBE_PROXY_DENIED_CIDRS   comma list added to DefaultProxyDeniedCIDRs
-//	ARTEX_KUBE_CLUSTER_CIDRS        pod, service and node CIDRs no scope may open, and
+//	BLACKDRAGON_KUBE_NAMESPACE            namespace for task pods (default: the runner's own)
+//	BLACKDRAGON_KUBE_DATA_CLAIM           shared data PersistentVolumeClaim (required)
+//	BLACKDRAGON_KUBE_TASKS_SUBPATH        default "tasks"
+//	BLACKDRAGON_KUBE_AUDIT_SUBPATH        default "egress-audit"
+//	BLACKDRAGON_KUBE_IMAGE_PULL_POLICY    default IfNotPresent
+//	BLACKDRAGON_KUBE_RUNTIME_CLASS        optional RuntimeClass (gvisor, kata, ...)
+//	BLACKDRAGON_KUBE_SERVICE_ACCOUNT      service account for task pods (token never mounted)
+//	BLACKDRAGON_KUBE_PROXY_DENIED_CIDRS   comma list added to DefaultProxyDeniedCIDRs
+//	BLACKDRAGON_KUBE_CLUSTER_CIDRS        pod, service and node CIDRs no scope may open, and
 //	                                the API server endpoint addresses when outside them
-//	ARTEX_KUBE_DNS_NAMESPACE        default kube-system
-//	ARTEX_KUBE_DNS_LABELS           comma list of k=v; default k8s-app=kube-dns
-//	ARTEX_KUBE_POD_READY_TIMEOUT    Go duration; default 2m
-//	ARTEX_KUBE_PIN_NODE             node name task pods must run on (ReadWriteOnce data volume)
-//	ARTEX_KUBE_WORKER_CPU_LIMIT     default "2"
-//	ARTEX_KUBE_WORKER_MEMORY_LIMIT  default "2Gi"
+//	BLACKDRAGON_KUBE_DNS_NAMESPACE        default kube-system
+//	BLACKDRAGON_KUBE_DNS_LABELS           comma list of k=v; default k8s-app=kube-dns
+//	BLACKDRAGON_KUBE_POD_READY_TIMEOUT    Go duration; default 2m
+//	BLACKDRAGON_KUBE_PIN_NODE             node name task pods must run on (ReadWriteOnce data volume)
+//	BLACKDRAGON_KUBE_WORKER_CPU_LIMIT     default "2"
+//	BLACKDRAGON_KUBE_WORKER_MEMORY_LIMIT  default "2Gi"
 func KubeConfigFromEnv() (KubeConfig, error) {
 	get := func(k string) string { return strings.TrimSpace(os.Getenv(k)) }
 	cfg := KubeConfig{
-		Namespace:        get("ARTEX_KUBE_NAMESPACE"),
-		DataClaim:        get("ARTEX_KUBE_DATA_CLAIM"),
-		TasksSubPath:     get("ARTEX_KUBE_TASKS_SUBPATH"),
-		AuditSubPath:     get("ARTEX_KUBE_AUDIT_SUBPATH"),
-		ImagePullPolicy:  get("ARTEX_KUBE_IMAGE_PULL_POLICY"),
-		RuntimeClassName: get("ARTEX_KUBE_RUNTIME_CLASS"),
-		ServiceAccount:   get("ARTEX_KUBE_SERVICE_ACCOUNT"),
-		DNSNamespace:     get("ARTEX_KUBE_DNS_NAMESPACE"),
-		PinNode:          get("ARTEX_KUBE_PIN_NODE"),
-		ClusterCIDRs:     ParseCSV(get("ARTEX_KUBE_CLUSTER_CIDRS")),
+		Namespace:        get("BLACKDRAGON_KUBE_NAMESPACE"),
+		DataClaim:        get("BLACKDRAGON_KUBE_DATA_CLAIM"),
+		TasksSubPath:     get("BLACKDRAGON_KUBE_TASKS_SUBPATH"),
+		AuditSubPath:     get("BLACKDRAGON_KUBE_AUDIT_SUBPATH"),
+		ImagePullPolicy:  get("BLACKDRAGON_KUBE_IMAGE_PULL_POLICY"),
+		RuntimeClassName: get("BLACKDRAGON_KUBE_RUNTIME_CLASS"),
+		ServiceAccount:   get("BLACKDRAGON_KUBE_SERVICE_ACCOUNT"),
+		DNSNamespace:     get("BLACKDRAGON_KUBE_DNS_NAMESPACE"),
+		PinNode:          get("BLACKDRAGON_KUBE_PIN_NODE"),
+		ClusterCIDRs:     ParseCSV(get("BLACKDRAGON_KUBE_CLUSTER_CIDRS")),
 
-		WorkerCPULimit:    get("ARTEX_KUBE_WORKER_CPU_LIMIT"),
-		WorkerMemoryLimit: get("ARTEX_KUBE_WORKER_MEMORY_LIMIT"),
+		WorkerCPULimit:    get("BLACKDRAGON_KUBE_WORKER_CPU_LIMIT"),
+		WorkerMemoryLimit: get("BLACKDRAGON_KUBE_WORKER_MEMORY_LIMIT"),
 	}
-	if v := get("ARTEX_KUBE_PROXY_DENIED_CIDRS"); v != "" {
+	if v := get("BLACKDRAGON_KUBE_PROXY_DENIED_CIDRS"); v != "" {
 		for _, c := range ParseCSV(v) {
 			p, err := netip.ParsePrefix(c)
 			if err != nil || !p.Addr().Is4() {
-				return KubeConfig{}, fmt.Errorf("ARTEX_KUBE_PROXY_DENIED_CIDRS: %q is not an IPv4 CIDR", c)
+				return KubeConfig{}, fmt.Errorf("BLACKDRAGON_KUBE_PROXY_DENIED_CIDRS: %q is not an IPv4 CIDR", c)
 			}
 			cfg.ProxyDeniedCIDRs = append(cfg.ProxyDeniedCIDRs, p.Masked().String())
 		}
 	}
-	if v := get("ARTEX_KUBE_DNS_LABELS"); v != "" {
+	if v := get("BLACKDRAGON_KUBE_DNS_LABELS"); v != "" {
 		cfg.DNSPodLabels = map[string]string{}
 		for _, kv := range ParseCSV(v) {
 			k, val, ok := strings.Cut(kv, "=")
 			if !ok || k == "" {
-				return KubeConfig{}, fmt.Errorf("ARTEX_KUBE_DNS_LABELS: %q is not key=value", kv)
+				return KubeConfig{}, fmt.Errorf("BLACKDRAGON_KUBE_DNS_LABELS: %q is not key=value", kv)
 			}
 			cfg.DNSPodLabels[k] = val
 		}
 	}
-	if v := get("ARTEX_KUBE_POD_READY_TIMEOUT"); v != "" {
+	if v := get("BLACKDRAGON_KUBE_POD_READY_TIMEOUT"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil || d <= 0 {
-			return KubeConfig{}, fmt.Errorf("ARTEX_KUBE_POD_READY_TIMEOUT: %q is not a positive duration", v)
+			return KubeConfig{}, fmt.Errorf("BLACKDRAGON_KUBE_POD_READY_TIMEOUT: %q is not a positive duration", v)
 		}
 		cfg.PodReadyTimeout = d
 	}
 	switch cfg.ImagePullPolicy {
 	case "", "Always", "IfNotPresent", "Never":
 	default:
-		return KubeConfig{}, fmt.Errorf("ARTEX_KUBE_IMAGE_PULL_POLICY: %q (want Always, IfNotPresent or Never)", cfg.ImagePullPolicy)
+		return KubeConfig{}, fmt.Errorf("BLACKDRAGON_KUBE_IMAGE_PULL_POLICY: %q (want Always, IfNotPresent or Never)", cfg.ImagePullPolicy)
 	}
 	return cfg, nil
 }
@@ -578,13 +578,13 @@ func (b *KubernetesBackend) proxyPodObj(name string, kt *kubeTask, scopeDomains,
 		"image":           b.cfg.ProxyImage,
 		"imagePullPolicy": b.cfg.ImagePullPolicy,
 		"env": []any{
-			map[string]any{"name": "ARTEX_TASK_ID", "value": kt.taskID},
-			map[string]any{"name": "ARTEX_SCOPE_DOMAINS", "value": strings.Join(scopeDomains, ",")},
-			map[string]any{"name": "ARTEX_SCOPE_CIDRS", "value": strings.Join(scopeCIDRs, ",")},
-			map[string]any{"name": "ARTEX_PROXY_PORT", "value": strconv.Itoa(DefaultProxyPort)},
-			map[string]any{"name": "ARTEX_SOCKS_PORT", "value": strconv.Itoa(DefaultSocksPort)},
-			map[string]any{"name": "ARTEX_EGRESS_LOG_PATH", "value": "/audit/egress.jsonl"},
-			map[string]any{"name": "ARTEX_NEVER_CIDRS", "value": b.neverList()},
+			map[string]any{"name": "BLACKDRAGON_TASK_ID", "value": kt.taskID},
+			map[string]any{"name": "BLACKDRAGON_SCOPE_DOMAINS", "value": strings.Join(scopeDomains, ",")},
+			map[string]any{"name": "BLACKDRAGON_SCOPE_CIDRS", "value": strings.Join(scopeCIDRs, ",")},
+			map[string]any{"name": "BLACKDRAGON_PROXY_PORT", "value": strconv.Itoa(DefaultProxyPort)},
+			map[string]any{"name": "BLACKDRAGON_SOCKS_PORT", "value": strconv.Itoa(DefaultSocksPort)},
+			map[string]any{"name": "BLACKDRAGON_EGRESS_LOG_PATH", "value": "/audit/egress.jsonl"},
+			map[string]any{"name": "BLACKDRAGON_NEVER_CIDRS", "value": b.neverList()},
 		},
 		"ports": []any{
 			map[string]any{"name": "http-proxy", "containerPort": DefaultProxyPort, "protocol": "TCP"},
@@ -821,7 +821,7 @@ func (b *KubernetesBackend) scopeForCluster(cidrs []string) []string {
 		}
 	}
 	if n := len(cidrs) - len(out); n > 0 {
-		log.Printf("[runner] dropped %d scope CIDRs overlapping private ranges (set ARTEX_KUBE_CLUSTER_CIDRS to allow them)", n)
+		log.Printf("[runner] dropped %d scope CIDRs overlapping private ranges (set BLACKDRAGON_KUBE_CLUSTER_CIDRS to allow them)", n)
 	}
 	return out
 }

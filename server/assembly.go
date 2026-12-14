@@ -102,12 +102,12 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func() ([]actool.Cor
 				// take over, instead of a private headless one (sharedbrowser.go).
 				dial, shared := m, false
 				if agent.SandboxRequired() && (m.Transport == "" || m.Transport == "stdio") {
-					log.Printf("[sandbox] skipping local stdio MCP %q on panel (ARTEX_SANDBOX=required: panel never runs local agent subprocesses)", m.Name)
+					log.Printf("[sandbox] skipping local stdio MCP %q on panel (BLACKDRAGON_SANDBOX=required: panel never runs local agent subprocesses)", m.Name)
 					continue
 				}
 				if browser != nil && isSharedBrowserMCP(m) {
 					if agent.SandboxRequired() && !sharedBrowserAllowedInSandbox(ctx, m) {
-						log.Printf("[sandbox] skipping direct-network shared browser MCP %q (ARTEX_SANDBOX=required requires target_gate=on or explicit browser/egress proxy)", m.Name)
+						log.Printf("[sandbox] skipping direct-network shared browser MCP %q (BLACKDRAGON_SANDBOX=required requires target_gate=on or explicit browser/egress proxy)", m.Name)
 						continue
 					}
 					var revoke func()
@@ -445,7 +445,7 @@ func jsonStrMap(raw json.RawMessage) map[string]string {
 
 // sharedBrowserAllowedInSandbox requires either the task's target gate to be
 // enabled or an explicit proxy to be configured on the browser/panel before
-// attaching the opt-in panel-hosted shared browser in ARTEX_SANDBOX=required mode.
+// attaching the opt-in panel-hosted shared browser in BLACKDRAGON_SANDBOX=required mode.
 func sharedBrowserAllowedInSandbox(ctx context.Context, m *db.MCPServer) bool {
 	if scope, ok := intercept.TargetScopeFromContext(ctx); ok && scope.Enabled != nil && scope.Enabled() {
 		return true
@@ -456,7 +456,7 @@ func sharedBrowserAllowedInSandbox(ctx context.Context, m *db.MCPServer) bool {
 			return true
 		}
 	}
-	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ARTEX_EGRESS_PROXY"} {
+	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "BLACKDRAGON_EGRESS_PROXY"} {
 		if strings.TrimSpace(os.Getenv(k)) != "" {
 			return true
 		}

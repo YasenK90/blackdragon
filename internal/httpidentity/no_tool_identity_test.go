@@ -11,7 +11,7 @@ import (
 // Target-facing requests must never advertise the tool. This pins the reason
 // the package exists: OG's previous default was "ARTEX-Assessment/1.0".
 func TestUserAgentHidesToolIdentity(t *testing.T) {
-	t.Setenv("ARTEX_HTTP_USER_AGENT", "")
+	t.Setenv("BLACKDRAGON_HTTP_USER_AGENT", "")
 	for i := 0; i < 200; i++ {
 		ua := UserAgent()
 		if ua == "" {
@@ -29,7 +29,7 @@ func TestUserAgentHidesToolIdentity(t *testing.T) {
 }
 
 func TestExplicitOverrideWins(t *testing.T) {
-	t.Setenv("ARTEX_HTTP_USER_AGENT", "  Custom/1.0  ")
+	t.Setenv("BLACKDRAGON_HTTP_USER_AGENT", "  Custom/1.0  ")
 	if got := UserAgent(); got != "Custom/1.0" {
 		t.Fatalf("UserAgent() = %q, want the trimmed override", got)
 	}

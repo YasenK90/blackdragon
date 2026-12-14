@@ -11,7 +11,7 @@ import (
 
 // GET /api/tasks/{id} carries the task's planner_progress row as planning and
 // leaves it out when there is none; the task list does not carry it. Needs
-// PostgreSQL (ARTEX_PG_DSN); skipped without it.
+// PostgreSQL (BLACKDRAGON_PG_DSN); skipped without it.
 func TestTaskDetailPlanningState(t *testing.T) {
 	g := newGateServer(t)
 	task := g.newTask(t, db.TaskCreateOptions{})

@@ -35,19 +35,19 @@ RUN go mod download
 COPY . .
 # Reuse the frontend built above; build.sh skips its own frontend step.
 COPY --from=web /src/web/out ./server/webui/dist
-ARG ARTEX_VERSION=dev
-ARG ARTEX_REVISION=
+ARG BLACKDRAGON_VERSION=dev
+ARG BLACKDRAGON_REVISION=
 ARG TARGETOS
 ARG TARGETARCH
-# Same flags as the release binaries job (ARTEX_COMPRESS=0, -trimpath,
+# Same flags as the release binaries job (BLACKDRAGON_COMPRESS=0, -trimpath,
 # -X main.version), driven through build.sh so there is one build path.
 RUN --mount=type=cache,target=/root/.cache/go-build \
-    ARTEX_SKIP_FRONTEND=1 \
-    ARTEX_SKIP_NPM_CI=1 \
-    ARTEX_COMPRESS=0 \
-    ARTEX_OUTPUT=/out/blackdragon \
-    ARTEX_BUILD_VERSION="${ARTEX_VERSION}" \
-    ARTEX_REVISION="${ARTEX_REVISION}" \
+    BLACKDRAGON_SKIP_FRONTEND=1 \
+    BLACKDRAGON_SKIP_NPM_CI=1 \
+    BLACKDRAGON_COMPRESS=0 \
+    BLACKDRAGON_OUTPUT=/out/blackdragon \
+    BLACKDRAGON_BUILD_VERSION="${BLACKDRAGON_VERSION}" \
+    BLACKDRAGON_REVISION="${BLACKDRAGON_REVISION}" \
     bash ./build.sh --target "${TARGETOS:-linux}/${TARGETARCH:-amd64}"
 
 # ------------------------------------------------------- third-party tools ---
@@ -317,12 +317,12 @@ RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 COPY skills/ /app/skills/
 # Declared last: an ARG is part of the cache key of every RUN after it, and the
 # revision changes on each commit, so declaring it earlier rebuilt the whole stage.
-ARG ARTEX_VERSION=dev
-ARG ARTEX_REVISION=
+ARG BLACKDRAGON_VERSION=dev
+ARG BLACKDRAGON_REVISION=
 LABEL org.opencontainers.image.title="BlackDragon" \
-      org.opencontainers.image.version="${ARTEX_VERSION}" \
-      org.opencontainers.image.revision="${ARTEX_REVISION}"
-# persistence points: data/ (traffic index, task files, transcripts) and keys/ (jwt.key, secret.key, via ARTEX_JWT_KEY_DIR)
+      org.opencontainers.image.version="${BLACKDRAGON_VERSION}" \
+      org.opencontainers.image.revision="${BLACKDRAGON_REVISION}"
+# persistence points: data/ (traffic index, task files, transcripts) and keys/ (jwt.key, secret.key, via BLACKDRAGON_JWT_KEY_DIR)
 VOLUME ["/app/data", "/app/keys"]
 EXPOSE 8787 8788
 ENTRYPOINT ["/app/start.sh"]

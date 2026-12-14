@@ -53,7 +53,7 @@ func browserMCPProxy(args []string, env map[string]string) (proxy string, caCert
 // sharedBrowserMCPArgs rewrites the browser MCP's arguments to drive the shared
 // browser: launch options that no longer apply (headless, isolated profile, proxy,
 // a browser binary or profile of its own) are dropped, and --cdp-endpoint is set
-// to ARTEX's per-run authenticated CDP proxy endpoint.
+// to BlackDragon's per-run authenticated CDP proxy endpoint.
 func sharedBrowserMCPArgs(args []string, endpoint string) []string {
 	withValue := map[string]bool{
 		"--proxy-server": true, "--proxy-bypass": true, "--user-data-dir": true, "--cdp-endpoint": true,

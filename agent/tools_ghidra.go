@@ -13,7 +13,7 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// Ghidra tools. The sidecar (ghidra-headless-rest) is optional: ARTEX_GHIDRA_URL
+// Ghidra tools. The sidecar (ghidra-headless-rest) is optional: BLACKDRAGON_GHIDRA_URL
 // enables it. Analysis is asynchronous — ghidra_analyze uploads a binary from
 // the run directory and returns a job id, then ghidra_job polls it and the
 // read tools query the finished job.
@@ -51,7 +51,7 @@ func (t *ToolSet) ghidraClient() *ghidra.Client { return ghidra.FromEnv() }
 
 func ghidraUnavailable(err error) (actool.Result, error) {
 	if errors.Is(err, ghidra.ErrNotConfigured) {
-		return actool.Errorf("Ghidra is not configured: set ARTEX_GHIDRA_URL to the ghidra-headless-rest sidecar (for example http://ghidra:9090) and restart ARTEX"), nil
+		return actool.Errorf("Ghidra is not configured: set BLACKDRAGON_GHIDRA_URL to the ghidra-headless-rest sidecar (for example http://ghidra:9090) and restart BlackDragon"), nil
 	}
 	return actool.Errorf("Ghidra request failed: " + err.Error()), nil
 }

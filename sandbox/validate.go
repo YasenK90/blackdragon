@@ -33,13 +33,13 @@ func ValidateTaskID(id string) error {
 }
 
 // IsForbiddenEnvName reports whether name matches any forbidden secret/cloud/DB pattern
-// pinned in CONTRACT.md §3: ARTEX_*, *_KEY, *_TOKEN, *_PASSWORD, *_SECRET, PG*, AWS_*, GCP_*, AZURE_*.
+// pinned in CONTRACT.md §3: BLACKDRAGON_*, *_KEY, *_TOKEN, *_PASSWORD, *_SECRET, PG*, AWS_*, GCP_*, AZURE_*.
 func IsForbiddenEnvName(name string) bool {
 	u := strings.ToUpper(strings.TrimSpace(name))
 	if u == "" {
 		return true
 	}
-	for _, prefix := range []string{"ARTEX_", "PG", "AWS_", "GCP_", "AZURE_"} {
+	for _, prefix := range []string{"BLACKDRAGON_", "PG", "AWS_", "GCP_", "AZURE_"} {
 		if strings.HasPrefix(u, prefix) {
 			return true
 		}

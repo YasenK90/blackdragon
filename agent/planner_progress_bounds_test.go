@@ -10,7 +10,7 @@ import (
 )
 
 // These use the real Planner and tool handlers with a scripted provider, and
-// need PostgreSQL (ARTEX_PG_DSN); they skip without it.
+// need PostgreSQL (BLACKDRAGON_PG_DSN); they skip without it.
 
 // retryBackoff is the schedule after the 1st, 2nd and 3rd provider failure.
 var retryBackoff = []time.Duration{30 * time.Second, 5 * time.Minute, 30 * time.Minute}

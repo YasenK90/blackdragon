@@ -22,10 +22,10 @@ import (
 // Environment names the shims read. They carry no secret: the executor id, the real
 // bash path and the executor's home directory.
 const (
-	envExecBash = "ARTEX_EXEC_BASH"
-	envExecUID  = "ARTEX_EXEC_UID"
-	envExecGID  = "ARTEX_EXEC_GID"
-	envExecHome = "ARTEX_EXEC_HOME"
+	envExecBash = "BLACKDRAGON_EXEC_BASH"
+	envExecUID  = "BLACKDRAGON_EXEC_UID"
+	envExecGID  = "BLACKDRAGON_EXEC_GID"
+	envExecHome = "BLACKDRAGON_EXEC_HOME"
 )
 
 // execHomeDir is the executor's home under the data directory. The server's HOME
@@ -128,7 +128,7 @@ func prepareExecScriptDir(p ExecPrivilege, dataDir string) (string, error) {
 }
 
 // prepareNormaTaskDir creates dir, the directory Norma keeps background-task output
-// in: os.TempDir()/norma, a path ARTEX does not choose. Norma creates it with the
+// in: os.TempDir()/norma, a path BlackDragon does not choose. Norma creates it with the
 // first session and writes <session>/tasks/task_<n>.output below it from the server
 // process. The temp directory is world-writable: an executor process that runs
 // before that first session could create dir itself and place symlinks in it for

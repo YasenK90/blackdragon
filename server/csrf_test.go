@@ -90,7 +90,7 @@ func TestCookieIsNeverASession(t *testing.T) {
 // an MCP server (POST /api/mcp) or change the admin password
 // (POST /api/auth/change-password, which validates the session itself) with
 // the operator's cookie. Setup and login need no session and keep working.
-// Needs PostgreSQL (ARTEX_PG_DSN); skipped without it.
+// Needs PostgreSQL (BLACKDRAGON_PG_DSN); skipped without it.
 func TestCookieCSRFThroughRealMux(t *testing.T) {
 	m, err := NewManager(t.TempDir(), "")
 	if err != nil {

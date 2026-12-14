@@ -16,7 +16,7 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// sandboxRequired puts the process in ARTEX_SANDBOX=required mode for one test.
+// sandboxRequired puts the process in BLACKDRAGON_SANDBOX=required mode for one test.
 func sandboxRequired(t *testing.T) {
 	t.Helper()
 	prev := agent.CurrentSandboxExecutor()
