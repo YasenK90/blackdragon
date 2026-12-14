@@ -713,7 +713,7 @@ def main() -> None:
     ap.add_argument("--container-port", type=int, default=3000)
     ap.add_argument("--corpus-url", help="use an already-running deployment instead of docker")
     ap.add_argument("--task-timeout", type=int, default=5400, help="task timeout_seconds")
-    ap.add_argument("--artex-url", default=os.environ.get("BLACKDRAGON_BASE", "http://localhost:8787"))
+    ap.add_argument("--blackdragon-url", default=os.environ.get("BLACKDRAGON_BASE", "http://localhost:8787"))
     ap.add_argument("--gt-version", default="v1")
     ap.add_argument("--subject-model", default="", help="model the task's active profile runs on (for the self-judge guard); required unless --deploy-only")
     ap.add_argument("--judge-url", default=os.environ.get("JUDGE_BASE_URL", ""))
@@ -786,7 +786,7 @@ def main() -> None:
             task_url = f"http://{args.target_host}:{corpus_url.rsplit(':', 1)[1]}"
             print(f"[corpus] task target rewritten for BlackDragon reachability: {task_url}")
 
-        api = Api(args.artex_url, token)
+        api = Api(args.blackdragon_url, token)
         run_window_start = time.time()
         task_info = create_task(api, args, task_url, gt)
         status = wait_task(api, task_info["id"], args.task_timeout + 1800)

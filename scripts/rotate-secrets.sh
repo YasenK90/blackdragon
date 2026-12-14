@@ -8,7 +8,7 @@
 # Environment:
 #   BLACKDRAGON_JWT_KEY_DIR  Key directory containing jwt.key and secret.key (default: ./keys)
 #   BLACKDRAGON_PG_DSN       PostgreSQL DSN for atomic DB secret re-encryption & session invalidation
-#   BLACKDRAGON_BIN          Path to the artex binary (default: auto-detected or `go run ./cmd/artex`)
+#   BLACKDRAGON_BIN          Path to the blackdragon binary (default: auto-detected or `go run ./cmd/blackdragon`)
 #
 # Guarantees:
 #   1. Tightens KEY_DIR to 0700 and creates staged keys with umask 077 (0600).
@@ -19,7 +19,7 @@
 #      If the DB transaction fails, neither key file is replaced.
 #   3. Replaces jwt.key and secret.key via POSIX atomic rename (mv within KEY_DIR).
 #   4. Invalidates every existing JWT session (new signing key + bumped auth.password_version).
-#      Restart the artex server process/container after rotation so it reloads jwt.key & secret.key.
+#      Restart the blackdragon server process/container after rotation so it reloads jwt.key & secret.key.
 set -euo pipefail
 umask 077
 
@@ -93,14 +93,14 @@ if [ "$FILES_ONLY" -eq 0 ] && [ -n "$DSN" ]; then
   if [ -n "$BLACKDRAGON_BIN" ]; then
     BLACKDRAGON_PG_DSN="$DSN" "$BLACKDRAGON_BIN" -rotate-secrets       -rotate-old-secret-file "$OLD_SECRET_FOR_DB"       -rotate-new-secret-file "$TMP_SECRET"
   elif command -v blackdragon >/dev/null 2>&1; then
-    BLACKDRAGON_PG_DSN="$DSN" artex -rotate-secrets       -rotate-old-secret-file "$OLD_SECRET_FOR_DB"       -rotate-new-secret-file "$TMP_SECRET"
+    BLACKDRAGON_PG_DSN="$DSN" blackdragon -rotate-secrets       -rotate-old-secret-file "$OLD_SECRET_FOR_DB"       -rotate-new-secret-file "$TMP_SECRET"
   else
     REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-    (cd "$REPO_ROOT" && BLACKDRAGON_PG_DSN="$DSN" go run ./cmd/artex -rotate-secrets       -rotate-old-secret-file "$OLD_SECRET_FOR_DB"       -rotate-new-secret-file "$TMP_SECRET")
+    (cd "$REPO_ROOT" && BLACKDRAGON_PG_DSN="$DSN" go run ./cmd/blackdragon -rotate-secrets       -rotate-old-secret-file "$OLD_SECRET_FOR_DB"       -rotate-new-secret-file "$TMP_SECRET")
   fi
 elif [ "$FILES_ONLY" -eq 0 ] && [ -f "$SECRET_PATH" ]; then
   echo "[rotate-secrets] WARN: BLACKDRAGON_PG_DSN/--dsn not set; rotating key files only." >&2
-  echo "[rotate-secrets] WARN: If PostgreSQL holds enc:v1:* rows sealed with the old secret.key, re-run with --dsn or restore the old secret.key before starting artex." >&2
+  echo "[rotate-secrets] WARN: If PostgreSQL holds enc:v1:* rows sealed with the old secret.key, re-run with --dsn or restore the old secret.key before starting blackdragon." >&2
 fi
 
 # Atomic POSIX rename into place; sync directory metadata if python3 is available.

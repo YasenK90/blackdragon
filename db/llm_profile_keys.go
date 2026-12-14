@@ -107,6 +107,14 @@ func (d *DB) AddProfileKey(profileID int64, label, apiKey, hint string, enabled 
 	if strings.TrimSpace(hint) == "" {
 		hint = maskKeyHint(apiKey)
 	}
+	// If the pool is still empty, the profile's legacy single key exists only as a
+	// synthesized "default" entry in ListProfileKeys (it was never persisted). Adding
+	// the first REAL key would then hide that legacy key from the pool view — so
+	// materialize it as a real "default" row first. That keeps the pool complete as
+	// keys are added.
+	if err := d.materializeLegacyKey(profileID); err != nil {
+		return ProfileKey{}, err
+	}
 	sealed, err := sealSecret(colLLMProfileKey, apiKey)
 	if err != nil {
 		return ProfileKey{}, err
@@ -117,6 +125,35 @@ func (d *DB) AddProfileKey(profileID int64, label, apiKey, hint string, enabled 
 		profileID, label, sealed, hint, enabled, weight)
 	k, err = scanProfileKey(row)
 	return k, err
+}
+
+// materializeLegacyKey writes the profile's legacy single key into the pool as a
+// real "default" row when the pool is empty. It does nothing when the pool already
+// has rows or the profile has no legacy key. This is what makes the pool view stay
+// complete once a second key is added. The legacy and pool columns seal under
+// different AADs, so the value is read unsealed and re-sealed here (not copied in SQL).
+func (d *DB) materializeLegacyKey(profileID int64) error {
+	var n int
+	if err := d.QueryRow(`SELECT count(*) FROM llm_profile_keys WHERE profile_id=$1`, profileID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return nil
+	}
+	p, err := d.ProfileByID(profileID)
+	if err != nil {
+		return err
+	}
+	if p == nil || strings.TrimSpace(p.APIKey) == "" {
+		return nil
+	}
+	sealed, err := sealSecret(colLLMProfileKey, p.APIKey)
+	if err != nil {
+		return err
+	}
+	_, err = d.Exec(`INSERT INTO llm_profile_keys(profile_id,label,api_key,api_key_hint,enabled,weight)
+		VALUES($1,'default',$2,$3,true,1)`, profileID, sealed, maskKeyHint(p.APIKey))
+	return err
 }
 
 // UpdateProfileKey edits label/enabled/weight; nil leaves the field unchanged. It

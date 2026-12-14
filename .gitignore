@@ -32,13 +32,13 @@ Thumbs.db
 .claude/
 
 # single-binary artifact with embedded frontend
-/artex
+/blackdragon
 # intermediate artifacts left next to the executable by one-click update (staging file / backup / failed version / upgrade marker)
-/artex.new
-/artex.new.sha256
-/artex.old
-/artex.failed
-/artex.upgrade.json
+/blackdragon.new
+/blackdragon.new.sha256
+/blackdragon.old
+/blackdragon.failed
+/blackdragon.upgrade.json
 /server/webui/dist/
 /dist/
 

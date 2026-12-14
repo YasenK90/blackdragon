@@ -17,8 +17,8 @@
 # Usage examples:
 #   ./reset-password.sh                          # local, auto-reads config.json/env, prompts for the new password
 #   ./reset-password.sh -p 'New-Passphrase!'     # local, new password given directly (at least 12 characters)
-#   ./reset-password.sh --dsn postgres://u:p@h:5432/artex
-#   ./reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d artex
+#   ./reset-password.sh --dsn postgres://u:p@h:5432/blackdragon
+#   ./reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d blackdragon
 #   ./reset-password.sh -m docker                # docker deployment (reads POSTGRES_* from .env)
 #   ./reset-password.sh -m docker -c pg-container-name --exec docker
 #
@@ -234,13 +234,13 @@ else
     detect_compose || die "--exec compose was specified, but neither 'docker compose' nor standalone 'docker-compose' v2 was detected"
   fi
 
-  # psql credentials inside the container: command line first, then POSTGRES_* from .env, then compose defaults (artex)
+  # psql credentials inside the container: command line first, then POSTGRES_* from .env, then compose defaults (blackdragon)
   if [[ -f .env ]]; then
     # shellcheck disable=SC1091
     set -a; . ./.env; set +a
   fi
-  DUSER="${USER:-${POSTGRES_USER:-artex}}"
-  DNAME="${DBNAME:-${POSTGRES_DB:-artex}}"
+  DUSER="${USER:-${POSTGRES_USER:-blackdragon}}"
+  DNAME="${DBNAME:-${POSTGRES_DB:-blackdragon}}"
   [[ -n "$DBPASS" ]] && export PGPASSWORD="$DBPASS"
   [[ -z "${PGPASSWORD:-}" && -n "${POSTGRES_PASSWORD:-}" ]] && export PGPASSWORD="$POSTGRES_PASSWORD"
 

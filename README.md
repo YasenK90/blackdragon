@@ -59,16 +59,16 @@ Open **http://localhost:8787**. On the first visit `/setup` asks for the one-tim
 printed at startup:
 
 ```bash
-docker compose logs artex | grep "Setup token"
+docker compose logs blackdragon | grep "Setup token"
 ```
 
 > **On Docker Desktop for Windows or macOS**, add the Desktop overlay so agent isolation holds:
 > `docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d --build`. Without it the
-> `artex` container crash-loops on the isolation self-test. See
+> `blackdragon` container crash-loops on the isolation self-test. See
 > [Docker Desktop on Windows and macOS](#docker-desktop-on-windows-and-macos).
 
 > Multi-arch release images (`linux/amd64`, `linux/arm64`) are published to GitHub Container
-> Registry at `ghcr.io/baarai/artex` from the next tagged release; v0.7.0 predates the publish
+> Registry at `ghcr.io/baarai/blackdragon` from the next tagged release; v0.7.0 predates the publish
 > step. For pulling the prebuilt image and all other installation paths (script, binaries,
 > source, release archives), see [Installation](#installation).
 
@@ -368,7 +368,7 @@ The script detects or installs Docker, then offers **① all-Docker** (writes `.
 embedded binary, starts it).
 
 Open **http://localhost:8787**; `/setup` asks for the one-time setup token printed at startup
-(`docker compose logs artex | grep "Setup token"`).
+(`docker compose logs blackdragon | grep "Setup token"`).
 
 The UI listens on `127.0.0.1` by default. To reach it from another machine (or from Windows when
 BlackDragon runs inside WSL), set `BLACKDRAGON_BIND_ADDR=0.0.0.0` in `.env` (the setup token still protects the
@@ -394,7 +394,7 @@ get.docker.com include it; distro packages and Homebrew's docker CLI (Colima) ma
 
 The release workflow publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to GitHub
 Container Registry on each `v*` tag, with tags `:latest`, `:v<version>`, and `:<version>`.
-v0.7.0 predates that step, so there is no `artex` package yet: until the next tagged release,
+v0.7.0 predates that step, so there is no `blackdragon` package yet: until the next tagged release,
 use the checkout build above, and `docker-compose.ghcr.yml` and the `docker pull` below will
 fail with `denied`. GHCR packages start private; after the first publish the package visibility
 must be set to Public, and the release workflow verifies that the image pulls anonymously and
@@ -408,24 +408,24 @@ Set the `BLACKDRAGON_PG_*` variables below. The example uses Docker Desktop's
 the reachable hostname of your database server.
 
 ```bash
-docker pull ghcr.io/baarai/artex:latest
+docker pull ghcr.io/baarai/blackdragon:latest
 
 mkdir -p data keys
-docker run -d --name artex \
+docker run -d --name blackdragon \
   --security-opt no-new-privileges:true \
   -p 127.0.0.1:8787:8787 \
   -p 127.0.0.1:8788:8788 \
   -e BLACKDRAGON_PG_HOST=host.docker.internal \
   -e BLACKDRAGON_PG_PORT=5432 \
-  -e BLACKDRAGON_PG_USER=artex \
+  -e BLACKDRAGON_PG_USER=blackdragon \
   -e BLACKDRAGON_PG_PASSWORD='yourpass' \
-  -e BLACKDRAGON_PG_DBNAME=artex \
+  -e BLACKDRAGON_PG_DBNAME=blackdragon \
   -e BLACKDRAGON_PG_SSLMODE=disable \
   -e BLACKDRAGON_JWT_KEY_DIR=/app/keys \
   -v "$PWD/data:/app/data" \
   -v "$PWD/keys:/app/keys" \
-  ghcr.io/baarai/artex:latest
-# → http://localhost:8787  (docker logs artex | grep "Setup token")
+  ghcr.io/baarai/blackdragon:latest
+# → http://localhost:8787  (docker logs blackdragon | grep "Setup token")
 ```
 
 In `docker-compose.yml` and `docker-compose.ghcr.yml`, `POSTGRES_PASSWORD` is passed to BlackDragon as
@@ -450,10 +450,10 @@ curl -fsSLO https://raw.githubusercontent.com/YasenK90/blackdragon/main/docker-c
 curl -fsSLO https://raw.githubusercontent.com/YasenK90/blackdragon/main/.env.example
 cp .env.example .env            # set POSTGRES_PASSWORD, BLACKDRAGON_RUNNER_TOKEN (openssl rand -hex 32)
 docker compose -f docker-compose.ghcr.yml --profile build-only pull
-# --profile build-only also pulls artex-worker and artex-egress-proxy. The runner
+# --profile build-only also pulls blackdragon-worker and blackdragon-egress-proxy. The runner
 # starts them per task; without them the stack looks healthy but the first task fails.
 docker compose -f docker-compose.ghcr.yml up -d
-# → http://localhost:8787  (docker compose -f docker-compose.ghcr.yml logs artex | grep "Setup token")
+# → http://localhost:8787  (docker compose -f docker-compose.ghcr.yml logs blackdragon | grep "Setup token")
 ```
 
 Update the stack without a git checkout:
@@ -464,14 +464,14 @@ docker compose -f docker-compose.ghcr.yml up -d
 ```
 
 Pin a version with `BLACKDRAGON_IMAGE_TAG=v0.7.1` in `.env` (or `0.7.1`); unset uses `latest`. To use
-custom skills, copy them into a host directory and add `- ./skills:/app/skills` to the `artex`
+custom skills, copy them into a host directory and add `- ./skills:/app/skills` to the `blackdragon`
 volumes, which overrides the built-in `/app/skills`.
 
 #### Docker Desktop on Windows and macOS
 
 Docker Desktop runs containers inside a Linux VM and serves the project's `./data`, `./keys` and
 `./skills` host directories into the container as bind mounts the server cannot lock down. The
-agent-isolation self-test (the fail-closed privilege drop) then refuses to start, so the `artex`
+agent-isolation self-test (the fail-closed privilege drop) then refuses to start, so the `blackdragon`
 container crash-loops at startup with `self-test failed ... Bash can create files in /app/data`. At
 startup the server runs as root and `chown`/`chmod`s those paths so the uid-10001 agent executor
 cannot write to them; on Docker Desktop it cannot: Windows/WSL forces the bind mount world-writable
@@ -489,9 +489,9 @@ encrypted secrets, seed the named `keys` and `data` volumes **before the first `
 an empty `keys` volume:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.desktop.yml create artex
-docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./keys/. artex:/app/keys
-docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./data/. artex:/app/data
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml create blackdragon
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./keys/. blackdragon:/app/keys
+docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./data/. blackdragon:/app/data
 ```
 
 Then start the stack:
@@ -502,16 +502,16 @@ docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d --build
 docker compose -f docker-compose.ghcr.yml -f docker-compose.desktop.yml up -d
 ```
 
-Keep the same `-f` pair for every later `docker compose` command (`logs`, `up -d artex`, `down`,
+Keep the same `-f` pair for every later `docker compose` command (`logs`, `up -d blackdragon`, `down`,
 `cp`): `-f docker-compose.yml -f docker-compose.desktop.yml` for local builds, or
 `-f docker-compose.ghcr.yml -f docker-compose.desktop.yml` when running the prebuilt GHCR image. The
 named volumes persist across rebuilds, but `data` and `keys` are no longer directly browsable at the
 project path — inspect or back them up with
-`docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp artex:/app/data ./data` (and
+`docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp blackdragon:/app/data ./data` (and
 the same for `/app/keys`, substituting `-f docker-compose.ghcr.yml` for GHCR). `/app/skills` is seeded
 from the image's baked skills the first time the volume is created; with a local checkout you can
 refresh it with
-`docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./skills/. artex:/app/skills`,
+`docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./skills/. blackdragon:/app/skills`,
 while GHCR-only installs without a checkout can either stop the stack (`down`) and remove the
 `skills` volume so the next start re-seeds built-in skills from the new image, or bind-mount a host
 directory of custom skills. **Native-Linux installs on a Linux filesystem do not need this overlay**
@@ -537,7 +537,7 @@ docker compose -f docker-compose.yml -f docker-compose.ghidra.yml up -d
 
 The opt-in overlay starts the digest-pinned `ghidra-headless-rest` image on an isolated
 `internal: true` Compose network (no host port, no outbound egress, `read_only`, `cap_drop: ALL`,
-`no-new-privileges`, `pids_limit`/`mem_limit`/`cpus`) and attaches `artex` to both `default` and
+`no-new-privileges`, `pids_limit`/`mem_limit`/`cpus`) and attaches `blackdragon` to both `default` and
 `ghidra-internal` (`BLACKDRAGON_GHIDRA_URL=http://ghidra:9090`). Without the overlay nothing changes and
 the tools report that the service is not configured. See [`docs/ghidra.md`](docs/ghidra.md) for the
 trust boundary, tool list, resource use and troubleshooting.
@@ -545,19 +545,19 @@ trust boundary, tool list, resource use and troubleshooting.
 ### Option 3: prebuilt binaries (Releases)
 
 Download the zip for your platform from [Releases](https://github.com/YasenK90/blackdragon/releases). It
-contains `artex`, `start.sh` (`start.bat` on Windows), `skills/` and `config.example.json`:
+contains `blackdragon`, `start.sh` (`start.bat` on Windows), `skills/` and `config.example.json`:
 
 ```bash
 cp config.example.json config.json   # fill in the database connection
 ./start.sh                           # → http://localhost:8787
 ```
 
-Start with `start.sh` / `start.bat`, not `./artex`: it is a daemon script that restarts the process
-after a backoff. To keep it in the background: `nohup ./start.sh >artex.log 2>&1 &`.
+Start with `start.sh` / `start.bat`, not `./blackdragon`: it is a daemon script that restarts the process
+after a backoff. To keep it in the background: `nohup ./start.sh >blackdragon.log 2>&1 &`.
 
 #### Verifying a release
 
-Each release attaches `SHA256SUMS` and a CycloneDX SBOM, `artex-<tag>.cdx.json` (Go modules in the
+Each release attaches `SHA256SUMS` and a CycloneDX SBOM, `blackdragon-<tag>.cdx.json` (Go modules in the
 linux/amd64 binary, the frontend `package-lock.json`, `go.mod`/`go.sum`), next to the zips. The zips
 also carry a GitHub build provenance attestation. Releases published before this was added have
 neither.
@@ -574,7 +574,7 @@ Requires Node.js >= 20.9 (Node 22 LTS recommended; the frontend uses Next.js 16)
 ```bash
 cd web && npm ci && npm run build:static && cd ..
 cp -r web/out server/webui/dist
-CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
+CGO_ENABLED=0 go build -tags embedui -o blackdragon ./cmd/blackdragon
 ./start.sh
 ```
 
@@ -587,7 +587,7 @@ amd64/arm64, macOS amd64/arm64 and Windows amd64 by default:
 
 ```bash
 ./build.sh --release
-# output: dist/artex-<version>-*.zip
+# output: dist/blackdragon-<version>-*.zip
 
 BLACKDRAGON_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
 ./build.sh --target linux/amd64 --upx
@@ -607,8 +607,8 @@ runtime supports it.
 {
   "database": {
     "host": "127.0.0.1", "port": 5432,
-    "user": "artex", "password": "yourpass",
-    "dbname": "artex", "sslmode": "disable"
+    "user": "blackdragon", "password": "yourpass",
+    "dbname": "blackdragon", "sslmode": "disable"
   }
 }
 ```
@@ -739,7 +739,7 @@ environment variables and restart the server to point at another instance.
 Configure the connection with either a full connection string or individual parts:
 
 - **`BLACKDRAGON_PG_DSN`**: full PostgreSQL connection URL (for example
-  `postgres://artex:pass@db.example.internal:5432/artex?sslmode=require`). When set, it takes
+  `postgres://blackdragon:pass@db.example.internal:5432/blackdragon?sslmode=require`). When set, it takes
   precedence over the `BLACKDRAGON_PG_*` variables and you are responsible for percent-encoding any
   URL-special characters in the username or password.
 - **`BLACKDRAGON_PG_*` parts** (recommended when passwords contain `/`, `?`, `%`, `@`, `:`, or spaces —
@@ -756,21 +756,21 @@ Configure the connection with either a full connection string or individual part
 
 To run BlackDragon against an external PostgreSQL server with Docker Compose, remove the `postgres`
 service, the `depends_on` block, and the `pgdata` volume from `docker-compose.yml`, and point
-`artex` at your database:
+`blackdragon` at your database:
 
 ```yaml
 services:
-  artex:
-    image: ghcr.io/baarai/artex:latest
+  blackdragon:
+    image: ghcr.io/baarai/blackdragon:latest
     security_opt:
       - "no-new-privileges:true"
     environment:
       # Option A: individual parts (recommended; percent-encodes special characters)
       BLACKDRAGON_PG_HOST: ${BLACKDRAGON_PG_HOST:?Set BLACKDRAGON_PG_HOST in .env}
       BLACKDRAGON_PG_PORT: ${BLACKDRAGON_PG_PORT:-5432}
-      BLACKDRAGON_PG_USER: ${BLACKDRAGON_PG_USER:-artex}
+      BLACKDRAGON_PG_USER: ${BLACKDRAGON_PG_USER:-blackdragon}
       BLACKDRAGON_PG_PASSWORD: ${BLACKDRAGON_PG_PASSWORD:?Set BLACKDRAGON_PG_PASSWORD in .env}
-      BLACKDRAGON_PG_DBNAME: ${BLACKDRAGON_PG_DBNAME:-artex}
+      BLACKDRAGON_PG_DBNAME: ${BLACKDRAGON_PG_DBNAME:-blackdragon}
       BLACKDRAGON_PG_SSLMODE: ${BLACKDRAGON_PG_SSLMODE:-require}
       # Option B: full DSN (overrides BLACKDRAGON_PG_* when set)
       # BLACKDRAGON_PG_DSN: ${BLACKDRAGON_PG_DSN}
@@ -850,7 +850,7 @@ default) to the address BlackDragon sees the proxy connect from:
   with `BLACKDRAGON_TRUSTED_PROXIES=127.0.0.1/32`.
 - **nginx on the host, BlackDragon in Docker** (`docker-compose.yml`): the connection reaches the
   container from the Docker bridge gateway (a `172.x` address), not from `127.0.0.1`. Find it with
-  `docker network inspect artex_default --format '{{(index .IPAM.Config 0).Gateway}}'` (the network
+  `docker network inspect blackdragon_default --format '{{(index .IPAM.Config 0).Gateway}}'` (the network
   is `<project directory>_default`), put `BLACKDRAGON_TRUSTED_PROXIES=<gateway>/32` in `.env`, then
   `docker compose up -d`.
 
@@ -909,9 +909,9 @@ scripts/backup.sh --keep 7             # db only, keep 7
 
 > **With `docker-compose.desktop.yml` (named volumes):** `--with-data` archives the host `./data`
 > directory, not the Docker-managed `data` volume. Back up the named volume directly via
-> `docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp artex:/app/data ./data`
+> `docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp blackdragon:/app/data ./data`
 > (use `-f docker-compose.ghcr.yml -f docker-compose.desktop.yml` for GHCR), or archive it with
-> `docker run --rm -v <project>_data:/from:ro -v "$PWD/backups":/to alpine tar -czf /to/artex-data.tar.gz -C /from .`
+> `docker run --rm -v <project>_data:/from:ro -v "$PWD/backups":/to alpine tar -czf /to/blackdragon-data.tar.gz -C /from .`
 > (where `<project>_data` is the Compose project's `data` volume — inspect volume names with
 > `docker compose -f docker-compose.yml -f docker-compose.desktop.yml config --volumes` and
 > `docker volume ls`; back up the project's `keys` volume the same way).
@@ -919,7 +919,7 @@ scripts/backup.sh --keep 7             # db only, keep 7
 With the `postgres` service running and the target database empty, restore the dump:
 
 ```bash
-gunzip -c backups/artex-db-<timestamp>.sql.gz | docker compose exec -T postgres \
+gunzip -c backups/blackdragon-db-<timestamp>.sql.gz | docker compose exec -T postgres \
   sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
@@ -953,7 +953,7 @@ Daily cron example (03:20, operator crontab):
 > upgrades the same way, but the `skills` volume is seeded from the image only when it is first
 > created, so a newer image's updated built-in skills do not reach an existing volume. After
 > upgrading, either refresh it from a local checkout with `docker compose -f docker-compose.yml -f
-> docker-compose.desktop.yml cp ./skills/. artex:/app/skills`, or — for GHCR installs without a
+> docker-compose.desktop.yml cp ./skills/. blackdragon:/app/skills`, or — for GHCR installs without a
 > checkout — stop the stack first (`docker compose -f docker-compose.ghcr.yml -f
 > docker-compose.desktop.yml down`, or `-f docker-compose.yml` for local builds) before removing the
 > volume (`docker volume rm <project>_skills`, checking the project's volume name via `docker compose ... config --volumes` / `docker volume ls`) so the next start re-seeds built-in skills from the new
@@ -962,7 +962,7 @@ Daily cron example (03:20, operator crontab):
 **Update banner (opt-in, off by default)**: start BlackDragon with `BLACKDRAGON_UPDATE_CHECK=1` to ask the
 public GitHub releases API for the latest tag, at most once per 24 hours (cached in memory; a
 failed check is not retried within that window). When the release is newer, the web UI shows a
-dismissible strip linking to Releases. The request sends only `User-Agent: artex-update-check`.
+dismissible strip linking to Releases. The request sends only `User-Agent: blackdragon-update-check`.
 Unset, BlackDragon makes no update request and shows no banner.
 
 #### Upgrading from a clone made before 2026-10-23
@@ -987,22 +987,22 @@ cd blackdragon
 ./update.sh
 ```
 
-The script optionally `git pull`s, then offers **① Docker update** (`docker compose build artex` →
-`docker compose up -d artex`) or **② local build update** (rebuild the frontend static assets, then
-recompile `./artex`; restart the process for it to take effect).
+The script optionally `git pull`s, then offers **① Docker update** (`docker compose build blackdragon` →
+`docker compose up -d blackdragon`) or **② local build update** (rebuild the frontend static assets, then
+recompile `./blackdragon`; restart the process for it to take effect).
 
 #### Option 2: Docker (Compose or GHCR image)
 
 ```bash
 cd blackdragon
 git pull
-docker compose build artex
-docker compose up -d artex
+docker compose build blackdragon
+docker compose up -d blackdragon
 docker image prune -f            # optional
 ```
 
-If running the prebuilt `ghcr.io/baarai/artex` container directly, pull the new tag (`docker pull
-ghcr.io/baarai/artex:latest` or a pinned `:v<version>`) and recreate the container with the same
+If running the prebuilt `ghcr.io/baarai/blackdragon` container directly, pull the new tag (`docker pull
+ghcr.io/baarai/blackdragon:latest` or a pinned `:v<version>`) and recreate the container with the same
 `/app/data` and `/app/keys` mounts. If you run the prebuilt Compose stack, the update is:
 
 ```bash
@@ -1012,11 +1012,11 @@ docker compose -f docker-compose.ghcr.yml up -d
 
 #### Option 3: prebuilt binaries
 
-Download the new zip, stop the old process, overwrite `artex` and `skills/` (keep `config.json` and
+Download the new zip, stop the old process, overwrite `blackdragon` and `skills/` (keep `config.json` and
 `data/`), then restart:
 
 ```bash
-cp -r <extracted dir>/skills ./ && cp <extracted dir>/artex ./
+cp -r <extracted dir>/skills ./ && cp <extracted dir>/blackdragon ./
 ./start.sh
 ```
 
@@ -1026,7 +1026,7 @@ cp -r <extracted dir>/skills ./ && cp <extracted dir>/artex ./
 git pull
 cd web && npm ci && npm run build:static && cd ..
 cp -r web/out server/webui/dist
-CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
+CGO_ENABLED=0 go build -tags embedui -o blackdragon ./cmd/blackdragon
 # restart ./start.sh
 ```
 
@@ -1038,7 +1038,7 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 ./dev.sh    # backend(:8787) + traffic proxy(:8788) + frontend next dev(:5173) → http://localhost:5173
 ```
 
-- Backend: `go run ./cmd/artex` (without `-tags embedui`, the frontend is not embedded)
+- Backend: `go run ./cmd/blackdragon` (without `-tags embedui`, the frontend is not embedded)
 - Frontend: `cd web && npm run dev` (`/api` is reverse-proxied to the backend, with hot reload)
 - Tests: `go test ./...`
 - Reproduce the fast CI checks locally: `./scripts/verify.sh` (add `--full` for `-race` and the static web build; add `--security` for `govulncheck`)
@@ -1206,8 +1206,8 @@ using this project means you have read, understood and agreed to all of the abov
 
 > **Breaking change:** `BLACKDRAGON_SANDBOX` defaults to `required`. Agent commands
 > (`Bash`, shell, custom command/script tools) execute inside disposable per-task
-> `artex-worker` containers via `artex-runner` rather than on the panel container.
-> If `artex-runner` is unavailable, BlackDragon refuses to start tasks and pauses
+> `blackdragon-worker` containers via `blackdragon-runner` rather than on the panel container.
+> If `blackdragon-runner` is unavailable, BlackDragon refuses to start tasks and pauses
 > running tasks with no local fallback. To explicitly opt out for local
 > development, set `BLACKDRAGON_SANDBOX=off` (logs a loud startup banner and writes
 > `sandbox=off` into each task's event log).
@@ -1225,8 +1225,8 @@ Manual, from a source checkout:
 
 ```bash
 # Put BLACKDRAGON_RUNNER_TOKEN=$(openssl rand -hex 32) in .env once.
-docker compose build artex artex-runner
-docker compose --profile build-only build artex-worker artex-egress-proxy
+docker compose build blackdragon blackdragon-runner
+docker compose --profile build-only build blackdragon-worker blackdragon-egress-proxy
 docker compose up -d
 ```
 

@@ -667,7 +667,7 @@ func InstallBashShim(p ExecPrivilege) error {
 	if self, err = filepath.EvalSymlinks(self); err != nil {
 		return fmt.Errorf("resolve the server binary: %w", err)
 	}
-	dir, err := os.MkdirTemp("", "artex-exec-")
+	dir, err := os.MkdirTemp("", "blackdragon-exec-")
 	if err != nil {
 		return fmt.Errorf("create the shim directory: %w", err)
 	}

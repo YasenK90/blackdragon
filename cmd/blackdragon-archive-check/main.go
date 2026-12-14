@@ -31,7 +31,7 @@ func check() error {
 	if s == nil {
 		return fmt.Errorf("S3 archive storage is not configured")
 	}
-	dir, err := os.MkdirTemp("", "artex-archive-check-")
+	dir, err := os.MkdirTemp("", "blackdragon-archive-check-")
 	if err != nil {
 		return err
 	}

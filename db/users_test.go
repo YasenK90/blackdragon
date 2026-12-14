@@ -153,7 +153,7 @@ func TestUsersStore(t *testing.T) {
 	}
 
 	t.Run("username is unique case-insensitively", func(t *testing.T) {
-		for _, name := range []string{"alice", "ALICE", "artex"} {
+		for _, name := range []string{"alice", "ALICE", "blackdragon"} {
 			if _, err := d.CreateUser(NewUser{Username: name}); !errors.Is(err, ErrUsernameTaken) {
 				t.Errorf("CreateUser(%q) err = %v, want ErrUsernameTaken", name, err)
 			}

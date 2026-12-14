@@ -5,16 +5,16 @@
   "database": {
     "host": "127.0.0.1",
     "port": 5433,
-    "user": "artex",
+    "user": "blackdragon",
     "password": "",
-    "dbname": "artex",
+    "dbname": "blackdragon",
     "sslmode": "disable"
   },
 
   "_comment_database_dsn": "Form (B): delete the database above and use a full DSN instead. When dsn is non-empty the component fields are ignored.",
   "_example_database_dsn": {
     "database": {
-      "dsn": "postgres://user:pass@db.example.com:5432/artex?sslmode=require"
+      "dsn": "postgres://user:pass@db.example.com:5432/blackdragon?sslmode=require"
     }
   },
 

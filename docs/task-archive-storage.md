@@ -19,7 +19,7 @@ Set the following server environment and restart BlackDragon:
 BLACKDRAGON_ARCHIVE_STORAGE=s3
 BLACKDRAGON_ARCHIVE_S3_ENDPOINT=https://s3.us-east-1.amazonaws.com
 BLACKDRAGON_ARCHIVE_S3_REGION=us-east-1
-BLACKDRAGON_ARCHIVE_S3_BUCKET=your-artex-archives
+BLACKDRAGON_ARCHIVE_S3_BUCKET=your-blackdragon-archives
 BLACKDRAGON_ARCHIVE_S3_PREFIX=artex/tasks
 BLACKDRAGON_ARCHIVE_S3_SSE=AES256
 ```
@@ -175,7 +175,7 @@ processed once the failed cleanup request returns.
 
 ## Optional connectivity check
 
-Run `go run ./cmd/artex-archive-check` with the archive environment to upload,
+Run `go run ./cmd/blackdragon-archive-check` with the archive environment to upload,
 verify, download and delete a small unique object. It performs real bucket
 operations but does not touch task data, and reports cleanup failures.
 
