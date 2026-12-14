@@ -100,7 +100,7 @@ func TestExclusionBlockRulesForTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Associate the company with the task via task_scope.
-	if _, err := d.Exec(`INSERT INTO task_scope(task_id, kind, company_id, source, reason, approved_by_operator) VALUES($1,'company',$2,'import','test',true)`, task.ID, id); err != nil {
+	if _, err := d.Exec(`INSERT INTO task_scope(task_id, kind, company_id, source, reason, approved_by_operator) VALUES($1,'company',$2,'manual','test',true)`, task.ID, id); err != nil {
 		t.Fatal(err)
 	}
 	rules, err := d.ExclusionBlockRules(task.ID)
