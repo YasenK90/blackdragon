@@ -44,7 +44,7 @@ func legacyAccess() *db.RBACAccess {
 		perms[k] = true
 	}
 	return &db.RBACAccess{
-		User:        db.RBACUser{ID: "admin", Username: "ARTEX", DisplayName: "Administrator", Enabled: true, IsBuiltin: true},
+		User:        db.RBACUser{ID: "admin", Username: "BlackDragon", DisplayName: "Administrator", Enabled: true, IsBuiltin: true},
 		Permissions: perms,
 		Scope:       db.RBACScopeAll,
 	}
