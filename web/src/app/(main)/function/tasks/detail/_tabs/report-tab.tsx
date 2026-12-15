@@ -6,6 +6,7 @@ import { CheckIcon, CopyIcon, FileTextIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Markdown } from "@/components/markdown";
+import { ReportReviewPanel } from "@/components/report-feedback-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { t } from "@/i18n";
@@ -85,7 +86,11 @@ export function ReportTab({ taskId }: { taskId: string }) {
           )}
         </div>
       </CardHeader>
-      <CardContent>{content}</CardContent>
+      <CardContent className="flex flex-col gap-4">
+        {content}
+        {/* Reviewer feedback and submission outcomes, kept apart on purpose. */}
+        <ReportReviewPanel taskId={taskId} />
+      </CardContent>
     </Card>
   );
 }

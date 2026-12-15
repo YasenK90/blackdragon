@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/blackdragon/blackdragon/db"
+	"github.com/blackdragon/blackdragon/report"
 	"github.com/blackdragon/blackdragon/server/perm"
 )
 
@@ -199,5 +200,139 @@ func TestReportFeedbackRoutesAreRegistered(t *testing.T) {
 	}
 	if got := mux.perms["GET /api/tasks/{id}/report/feedback"]; got != perm.Authenticated {
 		t.Fatalf("GET route perm = %v", got)
+	}
+}
+
+// Feedback is a record ABOUT a report, never an input to one. A generation runs
+// identically with feedback rows present: the renderer never reads them.
+func TestFeedbackDoesNotInfluenceGeneration(t *testing.T) {
+	s, _ := feedbackTestServer(t)
+	taskID, snapID := feedbackFixture(t, s)
+
+	// The snapshot-generating path and the feedback path share no input: the
+	// GenInput builder reads findings, settings and profiles, not feedback.
+	in := s.buildReportInput(&Task{ID: taskID, Description: "d", Goal: "g"}, map[string][]string{})
+	if _, err := s.m.pg.SaveReportFeedback(db.ReportFeedback{
+		SnapshotID: snapID, TaskID: taskID, Reviewer: "owner", Source: "human",
+		Category: db.FeedbackCategoryAccuracy, Verdict: "incorrect", Reason: "wrong",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	after := s.buildReportInput(&Task{ID: taskID, Description: "d", Goal: "g"}, map[string][]string{})
+	if in.Bundle != nil || after.Bundle != nil {
+		t.Fatal("buildReportInput resolved a bundle; resolution belongs to the job")
+	}
+	if len(in.Findings) != len(after.Findings) {
+		t.Fatalf("feedback changed the finding set: %d vs %d", len(in.Findings), len(after.Findings))
+	}
+	if in.CompanyName != after.CompanyName || in.Locale != after.Locale {
+		t.Fatal("feedback changed report metadata")
+	}
+}
+
+// Submission outcomes are reported as their own field, from the findings'
+// report stages — never merged with reviewer verdicts, so "accepted" cannot be
+// read as "the writing was validated".
+func TestSubmissionOutcomesAreSeparate(t *testing.T) {
+	s, _ := feedbackTestServer(t)
+	taskID, snapID := feedbackFixture(t, s)
+	if _, err := s.m.pg.SaveReportFeedback(db.ReportFeedback{
+		SnapshotID: snapID, TaskID: taskID, Reviewer: "owner", Source: "human",
+		Category: db.FeedbackCategoryAccuracy, Verdict: "uncertain",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := s.reportSubmissionOutcomes(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The shape names the two separately and reviewer verdicts never appear in
+	// the submission side.
+	if out["feedback"] == nil {
+		t.Fatal("no feedback in the response")
+	}
+	sub, ok := out["submission_outcomes"]
+	if !ok {
+		t.Fatal("submission_outcomes missing; outcomes must be a separate field")
+	}
+	for _, v := range sub.([]submissionOutcome) {
+		if v.ReviewerVerdict != "" {
+			t.Fatal("submission outcome carries a reviewer verdict")
+		}
+	}
+}
+
+// The review endpoint returns feedback and submission outcomes in separate
+// fields, and refuses an anonymous caller.
+func TestReportReviewEndpoint(t *testing.T) {
+	s, key := feedbackTestServer(t)
+	taskID, snapID := feedbackFixture(t, s)
+	if _, err := s.m.pg.SaveReportFeedback(db.ReportFeedback{
+		SnapshotID: snapID, TaskID: taskID, Reviewer: "owner", Source: "human",
+		Category: db.FeedbackCategoryClarity, Verdict: "4",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Anonymous.
+	w := httptest.NewRecorder()
+	s.reportReview(w, feedbackHTTP(t, "GET", "/api/tasks/"+taskID+"/report/review", taskID, ""))
+	if w.Code != 401 {
+		t.Fatalf("anonymous review status = %d", w.Code)
+	}
+	// Authenticated.
+	tok, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := feedbackHTTP(t, "GET", "/api/tasks/"+taskID+"/report/review", taskID, "")
+	req.Header.Set("Authorization", "Bearer "+tok)
+	w = httptest.NewRecorder()
+	s.reportReview(w, req)
+	if w.Code != 200 {
+		t.Fatalf("review status = %d body=%s", w.Code, w.Body.String())
+	}
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := out["feedback"]; !ok {
+		t.Fatal("no feedback field")
+	}
+	if _, ok := out["submission_outcomes"]; !ok {
+		t.Fatal("no submission_outcomes field")
+	}
+}
+
+// Feedback cannot change a deliverable: the renderer reads no feedback, and a
+// generation over the same inputs produces the same document whether or not
+// feedback rows exist. This is the Phase 2 exit gate's core claim.
+func TestFeedbackRowsDoNotChangeRenderedReport(t *testing.T) {
+	s, _ := feedbackTestServer(t)
+	taskID, snapID := feedbackFixture(t, s)
+	if _, err := s.m.pg.SaveReportFeedback(db.ReportFeedback{
+		SnapshotID: snapID, TaskID: taskID, Reviewer: "owner", Source: "human",
+		Category: db.FeedbackCategoryPresentation, Verdict: "1", Reason: "unreadable",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// BuildDoc has no feedback parameter and reads no table; the same inputs
+	// must serialize identically before and after the row exists.
+	in := &report.GenInput{CompanyName: "Acme", Locale: "en-US", Findings: []report.FindingInput{{FindingID: 1, VulnClass: "xss", Severity: "high", Summary: "s", PoC: "p"}}}
+	before, err := json.Marshal(report.BuildDoc(t.Context(), nil, in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.m.pg.SaveReportFeedback(db.ReportFeedback{
+		SnapshotID: snapID, TaskID: taskID, Reviewer: "owner", Source: "human",
+		Category: db.FeedbackCategoryAccuracy, Verdict: "incorrect", Reason: "wrong",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := json.Marshal(report.BuildDoc(t.Context(), nil, in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("feedback rows changed the rendered report")
 	}
 }

@@ -206,3 +206,25 @@ func (s *Server) reportFeedbackList(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"feedback": list})
 }
+
+// GET /api/tasks/{id}/report/review
+//
+// One screen's worth of data for the feedback UI: the task's reviewer feedback
+// and its submission outcomes, in separate fields. Read-only and session-gated.
+func (s *Server) reportReview(w http.ResponseWriter, r *http.Request) {
+	if s.approver(r) == "" {
+		writeErr(w, 401, "Unauthorized")
+		return
+	}
+	t := s.m.ResolveTask(r.PathValue("id"))
+	if t == nil {
+		writeErr(w, 404, "no such task")
+		return
+	}
+	out, err := s.reportSubmissionOutcomes(t.ID)
+	if err != nil {
+		writeErr(w, 500, "cannot load review data")
+		return
+	}
+	writeJSON(w, 200, out)
+}

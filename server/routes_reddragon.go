@@ -37,6 +37,8 @@ func (s *Server) registerRedDragonRoutes(mux *apiMux) {
 	// session subject, never a body field.
 	s.handle(mux, "POST /api/tasks/{id}/report/feedback", perm.Authenticated, s.reportFeedbackPost)
 	s.handle(mux, "GET /api/tasks/{id}/report/feedback", perm.Authenticated, s.reportFeedbackList)
+	// Feedback and submission outcomes side by side, in separate fields.
+	s.handle(mux, "GET /api/tasks/{id}/report/review", perm.Authenticated, s.reportReview)
 	s.handle(mux, "GET /api/report-settings", perm.Authenticated, s.getReportSettings)
 	s.handle(mux, "PUT /api/report-settings", perm.Authenticated, s.putReportSettings)
 	s.handle(mux, "POST /api/report-assets/logo", perm.Authenticated, s.uploadReportLogo)
