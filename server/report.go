@@ -14,6 +14,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -39,15 +40,23 @@ type reportJob struct {
 // bound profile when one is set, else the globally active profile. nil = no
 // usable profile — generation still succeeds with skeleton prose.
 func (s *Server) reportLLMConfig() *agent.Config {
+	cfg, _ := s.reportLLMConfigWithID()
+	return cfg
+}
+
+// reportLLMConfigWithID is reportLLMConfig plus the profile id it resolved, so a
+// generation can record which model configuration produced its prose in the
+// snapshot bundle. A nil config means no usable profile (id 0).
+func (s *Server) reportLLMConfigWithID() (*agent.Config, int64) {
 	if id := s.effectiveProfileForAgent("reporter", nil); id != nil {
 		if p, err := s.m.pg.ProfileByID(*id); err == nil && p != nil {
-			return reportConfigFromProfile(p)
+			return reportConfigFromProfile(p), p.ID
 		}
 	}
 	if p, err := s.m.pg.ActiveProfile(); err == nil && p != nil {
-		return reportConfigFromProfile(p)
+		return reportConfigFromProfile(p), p.ID
 	}
-	return nil
+	return nil, 0
 }
 
 func reportConfigFromProfile(p *db.LLMProfile) *agent.Config {
@@ -77,6 +86,7 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 	s.reportMu.Unlock()
 
 	in := s.buildReportInput(t, r.URL.Query())
+	in.SetAppRevision(BuildVersion)
 	taskID := t.ID
 	taskDesc := t.Description
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format"))) // ""/docx | md
@@ -92,6 +102,10 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 		}()
 		var outPath string
 		var err error
+		// skillInputs says whether this format consumed the resolved reporting
+		// files. SARIF is built from findings alone, so recording template
+		// digests for it would claim inputs it never read.
+		skillInputs := deliverableConsumesSkillInputs(format)
 		// Deliverable exit gate (Redcat): refuse to emit a report while any confirmed
 		// finding of this task is unproven or a provisional verdict remains.
 		gate := func() error {
@@ -108,6 +122,12 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 				rf = append(rf, verify.ReportableFinding{ID: r.ID, Severity: r.Severity, Status: r.Status, HasReproduce: r.HasReproduce, Provisional: r.Provisional})
 			}
 			return verify.CheckReportable(rf)
+		}
+		if skillInputs {
+			// Freeze this generation's reporting inputs before any rendering
+			// starts: a mid-job edit applies to the next job, and the snapshot
+			// identifies exactly the content that was rendered from.
+			report.ResolveGenInput(in)
 		}
 		if format == "md" || format == "markdown" {
 			outPath, err = report.GenerateMarkdownFile(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID, gate)
@@ -152,7 +172,18 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 		if fi, e := os.Stat(outPath); e == nil {
 			size = fi.Size()
 		}
-		_, _ = s.m.pg.AddReport(taskID, taskDesc, filepath.Base(outPath), outPath, size, in.CompanyName)
+		repID, addErr := s.m.pg.AddReport(taskID, taskDesc, filepath.Base(outPath), outPath, size, in.CompanyName)
+		// Record WHICH inputs produced this report. Runs after the artifact and
+		// the report row; a failure here is logged and never fails the job.
+		var rep *db.Report
+		if addErr == nil {
+			rep = &db.Report{ID: repID}
+		} else {
+			log.Printf("[report] task %s generated but not added to the report list: %v", taskID, addErr)
+		}
+		if skillInputs {
+			saveReportSnapshot(s.m.pg, rep, taskID, in.Bundle)
+		}
 	}()
 	writeJSON(w, 202, snap)
 }
@@ -226,6 +257,19 @@ var reportableStatuses = map[string]bool{
 // settings into the report input, with optional query overrides for the cover
 // metadata and finding subset.
 func (s *Server) buildReportInput(t *Task, q map[string][]string) *report.GenInput {
+	// One profile resolution serves both the narrative and the snapshot's
+	// model-configuration id, so the recorded id is the one actually used.
+	llm, llmProfileID := s.reportLLMConfigWithID()
+	in := s.buildReportParts(t, q, llm)
+	if llmProfileID > 0 {
+		in.SetModelConfigID(fmt.Sprintf("llm-profile-%d", llmProfileID))
+	}
+	return in
+}
+
+// buildReportParts flattens the task's findings and report settings with the
+// already-resolved report-role LLM config.
+func (s *Server) buildReportParts(t *Task, q map[string][]string, llm *agent.Config) *report.GenInput {
 	get := func(k string) string {
 		if v := q[k]; len(v) > 0 {
 			return strings.TrimSpace(v[0])
@@ -358,7 +402,7 @@ func (s *Server) buildReportInput(t *Task, q map[string][]string) *report.GenInp
 		AssetCounts:   counts,
 		SkillDir:      s.skillDir,
 		DataDir:       s.m.dir, // redacts internal scratch paths from client deliverables
-		LLM:           s.reportLLMConfig(),
+		LLM:           llm,
 	}
 }
 
