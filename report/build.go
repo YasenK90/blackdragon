@@ -131,6 +131,10 @@ type GenInput struct {
 	// the content it recorded — not from whatever is on disk now — so an edit
 	// that lands mid-job cannot mix two versions into one report. nil means the
 	// caller did not freeze inputs; BuildDoc then reads the files itself.
+	//
+	// Prefer ResolveGenInput over assigning this field: it sets the bundle and
+	// the content it describes together. A Bundle assigned by hand is recorded
+	// but does not change what is rendered.
 	Bundle *Bundle
 	// resolved holds the skill content the Bundle was resolved from. It is
 	// unexported so a caller cannot attach a Bundle and a different content set.
@@ -138,6 +142,12 @@ type GenInput struct {
 	// memoryIDs is the approved-memory selection for this generation. Empty in
 	// Phases 0-1; SetBundleMemoryIDs is how a later retrieval phase fills it.
 	memoryIDs []int64
+	// modelConfigID identifies the report-role profile this generation used
+	// (empty = no profile: skeleton prose only). Recorded in the bundle because
+	// the AI-written prose depends on it.
+	modelConfigID string
+	// appRevision is the application build generating this report.
+	appRevision string
 }
 
 // BuildDoc assembles the report JSON: skeleton defaults + AI-written narrative

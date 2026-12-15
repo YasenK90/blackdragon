@@ -214,3 +214,54 @@ func TestReportDecisionRecorded(t *testing.T) {
 		t.Fatalf("decision = %q %q", action, after)
 	}
 }
+
+// Two materially different reports for one task must not collapse into a single
+// snapshot row: the uniqueness key includes the digest, so different findings /
+// model configs stay separate records.
+func TestReportSnapshotDistinguishesDifferentInputs(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	t.Cleanup(func() { d.Close() })
+	taskID := "snapshot-distinct-task"
+	cleanupTaskSnapshots(t, d, taskID)
+
+	a := saveTestSnapshot(t, d, ReportSnapshot{TaskID: taskID, BundleDigest: "sha-findings-12", Bundle: []byte(`{"finding_ids":[1,2]}`)})
+	b := saveTestSnapshot(t, d, ReportSnapshot{TaskID: taskID, BundleDigest: "sha-findings-3", Bundle: []byte(`{"finding_ids":[3]}`)})
+	if a == b {
+		t.Fatalf("different input sets shared row %d", a)
+	}
+	list, err := d.ListReportSnapshots(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("snapshots = %d, want 2 distinct rows", len(list))
+	}
+}
+
+// A regeneration with the same inputs describes the newest generation: the row
+// keeps one identity but its metadata moves forward with the linked artifact.
+func TestReportSnapshotUpsertRefreshesMetadata(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	t.Cleanup(func() { d.Close() })
+	taskID := "snapshot-refresh-task"
+	cleanupTaskSnapshots(t, d, taskID)
+
+	id := saveTestSnapshot(t, d, ReportSnapshot{TaskID: taskID, BundleDigest: "sha-r", Bundle: []byte(`{}`), Locale: "zh-CN", AppRevision: "rev-old"})
+	same := saveTestSnapshot(t, d, ReportSnapshot{TaskID: taskID, BundleDigest: "sha-r", Bundle: []byte(`{}`), Locale: "en-US", AppRevision: "rev-new"})
+	if id != same {
+		t.Fatalf("same inputs created a second row: %d, %d", id, same)
+	}
+	s, err := d.GetReportSnapshot(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Locale != "en-US" || s.AppRevision != "rev-new" {
+		t.Fatalf("row metadata = %q/%q, want the newest generation's en-US/rev-new", s.Locale, s.AppRevision)
+	}
+}

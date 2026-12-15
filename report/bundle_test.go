@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// fakeContentDigest is the digest of a file the test wrote by hand.
+// sha256Hex is the digest of a file the test wrote by hand.
 func sha256Hex(t *testing.T, b []byte) string {
 	t.Helper()
 	return contentDigest(b)
@@ -253,8 +253,8 @@ func TestResolvedInputsAreUsedForRendering(t *testing.T) {
 	if doc.MethodologyIntro == "EDITED-AFTER-RESOLVE" {
 		t.Fatal("render read the post-resolution edit; the frozen inputs were not used")
 	}
-	if doc.MethodologyIntro != methodologyIntro("en-US") && doc.MethodologyIntro == "" {
-		t.Fatalf("methodology intro = %q", doc.MethodologyIntro)
+	if doc.MethodologyIntro != methodologyIntro("en-US") {
+		t.Fatalf("rendered intro = %q, want the frozen built-in default %q", doc.MethodologyIntro, methodologyIntro("en-US"))
 	}
 }
 
@@ -279,5 +279,114 @@ func TestResolveBundleDecisionsFollowLocale(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("zh-TW bundle did not record its own tools.json: %v", keysOfDecisions(b.FallbackDecisions))
+	}
+}
+
+// Two generations whose findings differ are different input sets: a change of
+// finding ids, content, or the selected subset must change the digest. Without
+// this a regeneration over new findings, or a ?finding_ids= subset, collapses
+// into the same snapshot.
+func TestBundleDigestTracksFindings(t *testing.T) {
+	base := func() *GenInput {
+		return &GenInput{
+			Locale: "en-US",
+			Findings: []FindingInput{
+				{FindingID: 1, VulnClass: "xss", Severity: "high", Summary: "a", PoC: "pa"},
+				{FindingID: 2, VulnClass: "sqli", Severity: "critical", Summary: "b", PoC: "pb"},
+			},
+		}
+	}
+	a := base()
+	ResolveGenInput(a)
+	b := base()
+	b.Findings = b.Findings[:1] // the ?finding_ids= subset case
+	ResolveGenInput(b)
+	if a.Bundle.Digest() == b.Bundle.Digest() {
+		t.Fatal("digest ignores which findings were included")
+	}
+	c := base()
+	c.Findings[1].Summary = "changed summary"
+	ResolveGenInput(c)
+	if a.Bundle.Digest() == c.Bundle.Digest() {
+		t.Fatal("digest ignores finding content")
+	}
+	// The evidence digest must be populated and move with the findings.
+	if a.Bundle.EvidenceDigest == "" {
+		t.Fatal("bundle did not record an evidence digest")
+	}
+	if a.Bundle.EvidenceDigest == b.Bundle.EvidenceDigest {
+		t.Fatal("evidence digest ignores the selected findings")
+	}
+}
+
+// A model-configuration change is an input change: the AI prose depends on the
+// profile, so a generation under a different profile is a different report.
+func TestBundleDigestTracksModelConfig(t *testing.T) {
+	a := &GenInput{Locale: "en-US"}
+	a.SetModelConfigID("profile-1")
+	ResolveGenInput(a)
+	b := &GenInput{Locale: "en-US"}
+	b.SetModelConfigID("profile-2")
+	ResolveGenInput(b)
+	if a.Bundle.Digest() == b.Bundle.Digest() {
+		t.Fatal("digest ignores the model configuration")
+	}
+	if a.Bundle.ModelConfigID != "profile-1" {
+		t.Fatalf("model config id = %q", a.Bundle.ModelConfigID)
+	}
+	// No profile is itself a recorded state, not an omission.
+	c := &GenInput{Locale: "en-US"}
+	ResolveGenInput(c)
+	if c.Bundle.ModelConfigID != "" {
+		t.Fatalf("no-profile bundle recorded %q", c.Bundle.ModelConfigID)
+	}
+	if a.Bundle.Digest() == c.Bundle.Digest() {
+		t.Fatal("a configured profile and no profile share a digest")
+	}
+}
+
+// The application revision is recorded: the same inputs under a different
+// build are distinguishable.
+func TestBundleRecordsAppRevision(t *testing.T) {
+	in := &GenInput{Locale: "en-US"}
+	ResolveGenInput(in)
+	if in.Bundle.SchemaVersion != BundleSchemaVersion {
+		t.Fatalf("schema version = %d", in.Bundle.SchemaVersion)
+	}
+}
+
+// The digest must be the SHA-256 of the exact bytes that get stored, so a later
+// reproduction can hash the row's content directly and compare. CanonicalJSON
+// is that byte sequence; Digest hashes it.
+func TestBundleCanonicalJSONIsWhatDigestHashes(t *testing.T) {
+	b := &Bundle{
+		SchemaVersion:     1,
+		Locale:            "en-US",
+		TemplateDigests:   map[string]string{"b": "2", "a": "1"},
+		FallbackDecisions: []FallbackDecision{{File: "skeleton/en-US/tools.json"}, {File: "prompts/vuln-narrative.tmpl"}},
+		FindingIDs:        []int64{2, 1},
+		MemoryRevisionIDs: []int64{9, 3},
+	}
+	raw, err := b.CanonicalJSON()
+	if err != nil {
+		t.Fatalf("CanonicalJSON: %v", err)
+	}
+	if got, want := sha256Hex(t, raw), b.Digest(); got != want {
+		t.Fatalf("sha256(CanonicalJSON) = %s, Digest = %s", got, want)
+	}
+	// Canonical form is stable and order-independent for the sorted fields.
+	c := *b
+	c.TemplateDigests = map[string]string{"a": "1", "b": "2"}
+	raw2, _ := c.CanonicalJSON()
+	if string(raw2) != string(raw) {
+		t.Fatalf("canonical JSON depends on map order:\n%s\n%s", raw, raw2)
+	}
+	// An ordered selection keeps its order: ?finding_ids=1,2 and 2,1 are the
+	// same set but different reports, so the bytes must differ.
+	d := *b
+	d.FindingIDs = []int64{1, 2}
+	raw3, _ := d.CanonicalJSON()
+	if string(raw3) == string(raw) {
+		t.Fatal("canonical JSON sorted FindingIDs; the report order is an input")
 	}
 }

@@ -54,3 +54,17 @@ func TestReportLearningRecordsSnapshot(t *testing.T) {
 		}
 	}
 }
+
+// SARIF is built from findings alone and reads no reporting file, so a snapshot
+// for it would claim template inputs it never consumed. Only the formats that
+// render the skeleton/prompts record reporting inputs.
+func TestDeliverableConsumesSkillInputs(t *testing.T) {
+	for format, want := range map[string]bool{
+		// "" is the default DOCX path, which renders the skeleton and prompts.
+		"": true, "docx": true, "md": true, "markdown": true, " SARIF ": false, "sarif": false,
+	} {
+		if got := deliverableConsumesSkillInputs(format); got != want {
+			t.Errorf("deliverableConsumesSkillInputs(%q) = %v, want %v", format, got, want)
+		}
+	}
+}

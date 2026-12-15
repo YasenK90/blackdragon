@@ -36,7 +36,12 @@ func (d *DB) SaveReportSnapshot(s ReportSnapshot) (int64, error) {
 	err := d.QueryRow(`INSERT INTO report_snapshots (task_id, report_id, bundle_digest, bundle, locale, app_revision)
 		VALUES ($1, $2, $3, $4::jsonb, $5, $6)
 		ON CONFLICT (task_id, bundle_digest) DO UPDATE SET
-			report_id = COALESCE(EXCLUDED.report_id, report_snapshots.report_id)
+			report_id = COALESCE(EXCLUDED.report_id, report_snapshots.report_id),
+			-- same inputs, newest artifact: keep the row's metadata describing the
+			-- generation that actually wrote the linked report.
+			locale       = EXCLUDED.locale,
+			app_revision = EXCLUDED.app_revision,
+			created_at   = now()
 		RETURNING id`,
 		s.TaskID, s.ReportID, s.BundleDigest, string(bundle), s.Locale, s.AppRevision).Scan(&id)
 	return id, err

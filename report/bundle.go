@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -44,8 +45,10 @@ type Bundle struct {
 	TemplateDigests   map[string]string  `json:"template_digests,omitempty"` // file → SHA-256
 	FallbackDecisions []FallbackDecision `json:"fallback_decisions,omitempty"`
 	MemoryRevisionIDs []int64            `json:"memory_revision_ids,omitempty"`
+	FindingIDs        []int64            `json:"finding_ids,omitempty"`
 	ModelConfigID     string             `json:"model_config_id,omitempty"`
 	EvidenceDigest    string             `json:"evidence_digest,omitempty"`
+	OutputDigest      string             `json:"output_digest,omitempty"` // the written artifact, set after rendering
 }
 
 // Digest is the stable SHA-256 of the bundle: encoding/json emits object keys in
@@ -53,8 +56,26 @@ type Bundle struct {
 // content digest identically regardless of how they were populated. A change to
 // any recorded input changes the digest.
 func (b *Bundle) Digest() string {
+	raw, err := b.CanonicalJSON()
+	if err != nil {
+		// Bundle is plain data: marshalling can only fail if a field is added
+		// that cannot marshal. Returning "" would violate the bundle_digest
+		// CHECK and silently lose the snapshot, so a future schema change is
+		// caught here instead.
+		panic("report: bundle cannot be marshalled for its digest: " + err.Error())
+	}
+	return contentDigest(raw)
+}
+
+// CanonicalJSON is the byte sequence Digest hashes and the caller stores. Maps
+// are copied (encoding/json already emits object keys sorted) and the unordered
+// slices are sorted, so two bundles with the same content produce the same
+// bytes regardless of how they were populated. FindingIDs keeps its order
+// because a ?finding_ids= selection order is part of the report. Storing these
+// exact bytes is what makes the digest reproducible from the row.
+func (b *Bundle) CanonicalJSON() ([]byte, error) {
 	if b == nil {
-		return ""
+		return nil, nil
 	}
 	c := *b
 	c.TemplateDigests = sortedDigests(c.TemplateDigests)
@@ -62,11 +83,8 @@ func (b *Bundle) Digest() string {
 	sort.Slice(c.FallbackDecisions, func(i, j int) bool { return c.FallbackDecisions[i].File < c.FallbackDecisions[j].File })
 	c.MemoryRevisionIDs = append([]int64(nil), c.MemoryRevisionIDs...)
 	sort.Slice(c.MemoryRevisionIDs, func(i, j int) bool { return c.MemoryRevisionIDs[i] < c.MemoryRevisionIDs[j] })
-	raw, err := json.Marshal(&c)
-	if err != nil {
-		return "" // Bundle is plain data; marshalling cannot fail unless a field is added that can
-	}
-	return contentDigest(raw)
+	c.FindingIDs = append([]int64(nil), c.FindingIDs...)
+	return json.Marshal(&c)
 }
 
 func sortedDigests(m map[string]string) map[string]string {
@@ -112,12 +130,91 @@ var reportingFiles = []reportingFile{
 // the skill content once, attaches the Bundle describing it, and keeps that
 // content so BuildDoc renders from exactly what the bundle recorded. Call it
 // before generation starts; a later file edit then applies to the next job.
+//
+// The bundle records every input the deliverable depends on: the locale and
+// skill files, the model configuration id, and the evidence — the ordered
+// finding ids with a digest of each finding's reported content. Two generations
+// that differ in any of these get different digests.
 func ResolveGenInput(in *GenInput) {
 	if in == nil {
 		return
 	}
-	b, sc := ResolveBundle(in.SkillDir, in.Locale, in.BundleMemoryIDs())
+	loc := normLocale(in.Locale)
+	b, sc := ResolveBundle(in.SkillDir, loc, in.BundleMemoryIDs())
+	b.ModelConfigID = in.modelConfigID
+	b.Revision = in.appRevision
+	ids, evidenceDigest := evidenceManifest(in.Findings)
+	b.FindingIDs = ids
+	b.EvidenceDigest = evidenceDigest
 	in.Bundle, in.resolved = b, sc
+}
+
+// evidenceManifest is the ordered list of finding ids actually included and a
+// digest of the content each one contributes to the report. A regeneration over
+// different findings, or one whose finding text changed, produces a different
+// evidence digest; the digest is over the same canonical form Digest uses.
+func evidenceManifest(findings []FindingInput) ([]int64, string) {
+	ids := make([]int64, 0, len(findings))
+	parts := make([]string, 0, len(findings))
+	for _, f := range findings {
+		ids = append(ids, f.FindingID)
+		// Only what the report consumes: the identity and the recorded content,
+		// not the whole input struct.
+		parts = append(parts, strings.Join([]string{
+			strconv.FormatInt(f.FindingID, 10),
+			f.VulnClass, f.Severity, f.Summary, f.PoC,
+			string(f.Reproduction),
+			f.Transcript,
+			enrichmentIdentity(f.Enrichment),
+		}, "\x00"))
+	}
+	if len(parts) == 0 {
+		return ids, contentDigest(nil)
+	}
+	return ids, contentDigest([]byte(strings.Join(parts, "\x1e")))
+}
+
+// enrichmentIdentity is the part of the reused persisted enrichment that ends
+// up in the report. It is part of the evidence digest because the report's
+// per-finding prose comes from it.
+func enrichmentIdentity(e *Enrichment) string {
+	if e == nil {
+		return ""
+	}
+	return strings.Join([]string{
+		e.Title, e.Target, e.Module, e.CVSSVector,
+		strconv.FormatFloat(e.CVSSScore, 'f', -1, 64),
+		strings.Join(e.Description, "\x1f"),
+		strings.Join(e.RiskAnalysis, "\x1f"),
+		strings.Join(e.Remediation, "\x1f"),
+	}, "\x00")
+}
+
+// SetModelConfigID records which report-role profile this generation used.
+// Empty means no profile (skeleton prose only) — a recorded state, not an
+// omission.
+func (in *GenInput) SetModelConfigID(id string) {
+	if in == nil {
+		return
+	}
+	in.modelConfigID = id
+}
+
+// AppRevision is the application build that generated the report. The job sets
+// it before resolving so the bundle records it.
+func (in *GenInput) AppRevision() string {
+	if in == nil {
+		return ""
+	}
+	return in.appRevision
+}
+
+// SetAppRevision records the generating application revision.
+func (in *GenInput) SetAppRevision(rev string) {
+	if in == nil {
+		return
+	}
+	in.appRevision = rev
 }
 
 // BundleMemoryIDs is the set of approved memory revisions this generation may
@@ -140,9 +237,16 @@ func (in *GenInput) SetBundleMemoryIDs(ids []int64) {
 }
 
 // ResolveBundle reads the reporting files once for one generation, returning the
-// resolved content and the Bundle describing exactly what was read. The returned
-// skillContent is what the caller must render from — resolving again after a
-// file edit yields different content and a different digest.
+// resolved content and the Bundle describing exactly what was read.
+//
+// Callers that render should use ResolveGenInput instead: it pairs the bundle
+// with the content so BuildDoc renders from the same bytes the bundle records.
+// This lower-level form exists for tests and for code that only needs the
+// manifest; the returned skillContent is deliberately unexported so it cannot
+// be detached from its bundle.
+//
+// Resolving again after a file edit yields different content and a different
+// digest.
 func ResolveBundle(skillDir, locale string, memIDs []int64) (*Bundle, *skillContent) {
 	sc, decisions := loadSkillContentTracked(skillDir, locale)
 	b := &Bundle{

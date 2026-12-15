@@ -6,7 +6,6 @@ package server
 // rendered. Nothing here changes report content.
 
 import (
-	"encoding/json"
 	"errors"
 	"log"
 	"strings"
@@ -39,7 +38,7 @@ func recordReportSnapshot(store reportSnapshotStore, rep *db.Report, taskID stri
 	if strings.TrimSpace(taskID) == "" {
 		return errors.New("report snapshot needs a task id")
 	}
-	raw, err := json.Marshal(b)
+	raw, err := b.CanonicalJSON()
 	if err != nil {
 		return err
 	}

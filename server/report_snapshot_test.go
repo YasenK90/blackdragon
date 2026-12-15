@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -8,13 +10,6 @@ import (
 	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/report"
 )
-
-// snapshottablePg is the part of the report store the snapshot recorder needs.
-// Declaring it here keeps the recorder testable without a live database and
-// states the narrow surface this feature is allowed to touch.
-type snapshottablePg interface {
-	SaveReportSnapshot(db.ReportSnapshot) (int64, error)
-}
 
 // A generation that produced a report records exactly one snapshot, and the
 // digest it stores is the bundle's own digest.
@@ -165,5 +160,28 @@ func TestRecordReportSnapshotRequiresTaskID(t *testing.T) {
 	}
 	if f.calls != 0 {
 		t.Fatalf("store called %d times with an empty task id, want 0", f.calls)
+	}
+}
+
+// Reproduction means hashing the STORED BYTES and comparing, not reloading and
+// re-canonicalizing. The stored bytes must therefore be exactly what the digest
+// covers.
+func TestStoredSnapshotBytesHashToDigest(t *testing.T) {
+	t.Setenv("BLACKDRAGON_REPORT_LEARNING", "observe")
+	f := &fakeSnapshotStore{}
+	b := &report.Bundle{
+		SchemaVersion:     1,
+		Locale:            "en-US",
+		TemplateDigests:   map[string]string{"b": "2", "a": "1"},
+		FallbackDecisions: []report.FallbackDecision{{File: "skeleton/en-US/tools.json"}, {File: "prompts/vuln-narrative.tmpl"}},
+		FindingIDs:        []int64{5, 4},
+	}
+	saveReportSnapshot(f, &db.Report{ID: 1}, "t", b)
+	if len(f.saved) != 1 {
+		t.Fatalf("saved %d", len(f.saved))
+	}
+	sum := sha256.Sum256(f.saved[0].Bundle)
+	if got := hex.EncodeToString(sum[:]); got != f.saved[0].BundleDigest {
+		t.Fatalf("sha256(stored bytes) = %s, stored digest = %s\nstored: %s", got, f.saved[0].BundleDigest, f.saved[0].Bundle)
 	}
 }

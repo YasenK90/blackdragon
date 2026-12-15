@@ -46,3 +46,12 @@ func reportLearningModeFor(raw string) string {
 func reportLearningRecordsSnapshot(mode string) bool {
 	return reportLearningModeFor(mode) != "off"
 }
+
+// deliverableConsumesSkillInputs reports whether a format renders the resolved
+// reporting files. SARIF is assembled from findings only (no skeleton, no
+// prompts), so it is the one deliverable that must not record reporting inputs
+// — a snapshot for it would name inputs the generation never read. An empty
+// format is the default DOCX path.
+func deliverableConsumesSkillInputs(format string) bool {
+	return strings.ToLower(strings.TrimSpace(format)) != "sarif"
+}
