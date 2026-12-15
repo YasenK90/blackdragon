@@ -3,6 +3,7 @@ package reportlearning
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/blackdragon/blackdragon/db"
 )
@@ -44,6 +45,18 @@ func (f *fakeStore) SaveMemoryCandidate(in db.MemoryCandidateInput) (*db.MemoryC
 		return f.result, nil
 	}
 	return &db.MemoryCandidateResult{ItemID: 1, RevisionID: 1, CreatedItem: true, CreatedRevision: true}, nil
+}
+
+// Lifecycle methods are stubs: reflection unit tests do not exercise them. The
+// lifecycle integration tests use *db.DB.
+func (f *fakeStore) WithdrawMemorySource(int64, string, string) (int64, bool, error) {
+	return 0, false, nil
+}
+
+func (f *fakeStore) ArchiveMemoryRevision(int64, string, string) error { return nil }
+
+func (f *fakeStore) ArchivalCandidates(time.Time) ([]*db.MemoryRevision, error) {
+	return nil, nil
 }
 
 func int64ptr(v int64) *int64 { return &v }

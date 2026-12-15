@@ -4,15 +4,22 @@
 // reporting. Suspicious content is quarantined rather than admitted.
 package reportlearning
 
-import "github.com/blackdragon/blackdragon/db"
+import (
+	"time"
+
+	"github.com/blackdragon/blackdragon/db"
+)
 
 // Store is the subset of the reporting-memory and feedback stores reflection
-// needs. *db.DB implements it; tests use a fake.
+// and lifecycle maintenance need. *db.DB implements it; tests use a fake.
 type Store interface {
 	ListTaskReportFeedback(taskID string) ([]*db.ReportFeedback, error)
 	GetReportSnapshot(id int64) (*db.ReportSnapshot, error)
 	ReportTaskAudience(taskID string) (*int64, error)
 	SaveMemoryCandidate(in db.MemoryCandidateInput) (*db.MemoryCandidateResult, error)
+	WithdrawMemorySource(id int64, reason, actor string) (revisionID int64, suspended bool, err error)
+	ArchiveMemoryRevision(id int64, reason, actor string) error
+	ArchivalCandidates(olderThan time.Time) ([]*db.MemoryRevision, error)
 }
 
 // Service reflects task feedback into candidate reporting memory.

@@ -7,6 +7,7 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -35,6 +36,19 @@ const (
 	MemoryStatusSuspended   = "suspended"
 	MemoryStatusArchived    = "archived"
 )
+
+// Decision vocabulary for report_decisions rows about a memory revision. The
+// table is free text and append-only; these constants are what this phase
+// writes.
+const (
+	MemoryDecisionSubjectRevision = "report_memory_revision"
+	MemoryDecisionSuspend         = "suspend"
+	MemoryDecisionArchive         = "archive"
+)
+
+// ErrMemoryPinned refuses to archive a revision whose item is pinned. Pinning
+// is the operator's way to keep guidance out of automatic retirement.
+var ErrMemoryPinned = errors.New("reporting memory: item is pinned")
 
 var memorySections = map[string]bool{
 	MemorySectionExecutiveSummary: true,
@@ -436,6 +450,217 @@ func (d *DB) ReportTaskAudience(taskID string) (*int64, error) {
 		return nil, nil
 	}
 	return &ids[0], nil
+}
+
+// WithdrawMemorySource records that one source no longer supports its revision,
+// in one transaction. The source row is kept and marked withdrawn, never
+// deleted. When no live source remains and the revision is candidate or
+// validated, the revision becomes suspended and exactly one decision is
+// appended; any other status changes nothing and writes no decision. A second
+// withdrawal of the same source is a no-op that keeps the first timestamp and
+// decision. It returns the revision and whether this call suspended it.
+func (d *DB) WithdrawMemorySource(id int64, reason, actor string) (revisionID int64, suspended bool, err error) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return 0, false, errors.New("reporting memory: withdrawal reason must not be empty")
+	}
+
+	tx, err := d.Begin()
+	if err != nil {
+		return 0, false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // nothing to do if the commit succeeded
+
+	var withdrawn sql.NullTime
+	err = tx.QueryRow(`SELECT revision_id, withdrawn_at FROM report_memory_sources
+		WHERE id=$1 FOR UPDATE`, id).Scan(&revisionID, &withdrawn)
+	if err == sql.ErrNoRows {
+		return 0, false, fmt.Errorf("reporting memory: source %d: %w", id, sql.ErrNoRows)
+	}
+	if err != nil {
+		return 0, false, err
+	}
+
+	// A retraction happens once: a second call leaves the first timestamp,
+	// reason and decision untouched.
+	if withdrawn.Valid {
+		return revisionID, false, tx.Commit()
+	}
+
+	if _, err := tx.Exec(`UPDATE report_memory_sources
+		SET withdrawn_at=now(), withdrawal_reason=$2
+		WHERE id=$1 AND withdrawn_at IS NULL`, id, reason); err != nil {
+		return 0, false, err
+	}
+
+	var live int
+	if err := tx.QueryRow(`SELECT count(*) FROM report_memory_sources
+		WHERE revision_id=$1 AND withdrawn_at IS NULL`, revisionID).Scan(&live); err != nil {
+		return 0, false, err
+	}
+	if live > 0 {
+		return revisionID, false, tx.Commit()
+	}
+
+	var status, digest string
+	err = tx.QueryRow(`SELECT status, content_digest FROM report_memory_revisions
+		WHERE id=$1 FOR UPDATE`, revisionID).Scan(&status, &digest)
+	if err == sql.ErrNoRows {
+		return 0, false, fmt.Errorf("reporting memory: revision %d: %w", revisionID, sql.ErrNoRows)
+	}
+	if err != nil {
+		return 0, false, err
+	}
+
+	if status == MemoryStatusCandidate || status == MemoryStatusValidated {
+		if _, err := tx.Exec(`UPDATE report_memory_revisions SET status=$2 WHERE id=$1`,
+			revisionID, MemoryStatusSuspended); err != nil {
+			return 0, false, err
+		}
+		// Content identity does not change, so both digests record the content
+		// that was suspended.
+		if err := insertReportDecisionTx(tx, ReportDecision{
+			SubjectKind:  MemoryDecisionSubjectRevision,
+			SubjectID:    revisionID,
+			Actor:        actor,
+			Action:       MemoryDecisionSuspend,
+			Reason:       reason,
+			BeforeDigest: digest,
+			AfterDigest:  digest,
+		}); err != nil {
+			return 0, false, err
+		}
+		suspended = true
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, false, err
+	}
+	return revisionID, suspended, nil
+}
+
+// ArchiveMemoryRevision archives one revision in one transaction. Archival is
+// reversible history: the revision row, its sources, its lineage and its
+// decisions all stay, and a decision records why. A pinned item is refused with
+// ErrMemoryPinned and nothing changes; an already-archived revision is a no-op
+// that writes no second decision. Only candidate, validated, quarantined,
+// rejected and suspended revisions may be archived.
+func (d *DB) ArchiveMemoryRevision(id int64, reason, actor string) error {
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // nothing to do if the commit succeeded
+
+	var status, digest string
+	var itemID int64
+	err = tx.QueryRow(`SELECT status, content_digest, item_id FROM report_memory_revisions
+		WHERE id=$1 FOR UPDATE`, id).Scan(&status, &digest, &itemID)
+	if err == sql.ErrNoRows {
+		return fmt.Errorf("reporting memory: revision %d: %w", id, sql.ErrNoRows)
+	}
+	if err != nil {
+		return err
+	}
+
+	var pinned bool
+	if err := tx.QueryRow(`SELECT pinned FROM report_memory_items
+		WHERE id=$1 FOR UPDATE`, itemID).Scan(&pinned); err != nil {
+		return err
+	}
+	if pinned {
+		return ErrMemoryPinned
+	}
+	if status == MemoryStatusArchived {
+		return tx.Commit()
+	}
+	switch status {
+	case MemoryStatusCandidate, MemoryStatusValidated, MemoryStatusQuarantined,
+		MemoryStatusRejected, MemoryStatusSuspended:
+	default:
+		return fmt.Errorf("reporting memory: cannot archive revision %d in status %q", id, status)
+	}
+
+	if _, err := tx.Exec(`UPDATE report_memory_revisions SET status=$2 WHERE id=$1`,
+		id, MemoryStatusArchived); err != nil {
+		return err
+	}
+	// Archival does not change the content, so both digests record what was
+	// archived.
+	if err := insertReportDecisionTx(tx, ReportDecision{
+		SubjectKind:  MemoryDecisionSubjectRevision,
+		SubjectID:    id,
+		Actor:        actor,
+		Action:       MemoryDecisionArchive,
+		Reason:       reason,
+		BeforeDigest: digest,
+		AfterDigest:  digest,
+	}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ArchivalCandidates is a read-only recommendation. It returns unpinned,
+// non-archived revisions that no longer have a live source, plus candidates
+// older than olderThan. It never archives anything by itself.
+func (d *DB) ArchivalCandidates(olderThan time.Time) ([]*MemoryRevision, error) {
+	rows, err := d.Query(`SELECT r.id, r.item_id, r.parent_revision_id, r.revision_no, r.content, r.content_digest,
+		r.status, r.admission_reason, r.created_by, r.created_at
+		FROM report_memory_revisions r
+		JOIN report_memory_items i ON i.id = r.item_id
+		WHERE i.pinned = false
+		  AND r.status <> 'archived'
+		  AND (NOT EXISTS (SELECT 1 FROM report_memory_sources s
+		                    WHERE s.revision_id = r.id AND s.withdrawn_at IS NULL)
+		       OR (r.status = 'candidate' AND r.created_at < $1))
+		ORDER BY r.created_at, r.id`, olderThan)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*MemoryRevision{}
+	for rows.Next() {
+		r, err := scanMemoryRevision(rows)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// ListReportDecisions returns one subject's decisions oldest first. Decisions
+// are append-only; this never mutates them.
+func (d *DB) ListReportDecisions(subjectKind string, subjectID int64) ([]*ReportDecision, error) {
+	rows, err := d.Query(`SELECT id, subject_kind, subject_id, actor, action, reason,
+		before_digest, after_digest, created_at
+		FROM report_decisions WHERE subject_kind=$1 AND subject_id=$2
+		ORDER BY created_at, id`, subjectKind, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*ReportDecision{}
+	for rows.Next() {
+		var dec ReportDecision
+		if err := rows.Scan(&dec.ID, &dec.SubjectKind, &dec.SubjectID, &dec.Actor, &dec.Action,
+			&dec.Reason, &dec.BeforeDigest, &dec.AfterDigest, &dec.CreatedAt); err != nil {
+			return out, err
+		}
+		out = append(out, &dec)
+	}
+	return out, rows.Err()
+}
+
+// insertReportDecisionTx appends one decision inside an existing transaction.
+func insertReportDecisionTx(tx *sql.Tx, dec ReportDecision) error {
+	_, err := tx.Exec(`INSERT INTO report_decisions
+		(subject_kind, subject_id, actor, action, reason, before_digest, after_digest)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		dec.SubjectKind, dec.SubjectID, dec.Actor, dec.Action, dec.Reason,
+		dec.BeforeDigest, dec.AfterDigest)
+	return err
 }
 
 func nullInt64Ptr(n sql.NullInt64) *int64 {
