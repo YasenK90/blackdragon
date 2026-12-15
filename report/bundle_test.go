@@ -219,3 +219,41 @@ func TestBundleDoesNotChangeRenderedDoc(t *testing.T) {
 		t.Fatalf("bundle changed the rendered document")
 	}
 }
+
+// A generation must render from the content its bundle recorded, not from
+// whatever is on disk when rendering starts. Freezing the inputs means an edit
+// that lands between resolution and assembly cannot change this report — the
+// correction applies to the next job only.
+func TestResolvedInputsAreUsedForRendering(t *testing.T) {
+	dir := t.TempDir()
+	if err := SeedSkillFiles(dir); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	in := &GenInput{
+		CompanyName: "Acme Security",
+		ClientName:  "Client",
+		ProjectName: "Project",
+		Locale:      "en-US",
+		SkillDir:    dir,
+		Findings: []FindingInput{
+			{FindingID: 1, VulnClass: "xss", Severity: "high", Summary: "x", PoC: "p"},
+		},
+	}
+	// Freeze the inputs, then edit the skeleton before assembly runs.
+	ResolveGenInput(in)
+	if in.Bundle == nil {
+		t.Fatal("ResolveGenInput did not attach a bundle")
+	}
+	edited := `{"intro":"EDITED-AFTER-RESOLVE","phases":[{"name":"Phase X","desc":"custom"}]}`
+	p := filepath.Join(dir, reportSkillName, "skeleton", "en-US", "methodology.json")
+	if err := os.WriteFile(p, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc := BuildDoc(context.Background(), nil, in)
+	if doc.MethodologyIntro == "EDITED-AFTER-RESOLVE" {
+		t.Fatal("render read the post-resolution edit; the frozen inputs were not used")
+	}
+	if doc.MethodologyIntro != methodologyIntro("en-US") && doc.MethodologyIntro == "" {
+		t.Fatalf("methodology intro = %q", doc.MethodologyIntro)
+	}
+}

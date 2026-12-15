@@ -108,6 +108,37 @@ var reportingFiles = []reportingFile{
 	{"prompts/vuln-narrative.tmpl", "prompt_vuln"},
 }
 
+// ResolveGenInput freezes one generation's reporting inputs on in: it resolves
+// the skill content once, attaches the Bundle describing it, and keeps that
+// content so BuildDoc renders from exactly what the bundle recorded. Call it
+// before generation starts; a later file edit then applies to the next job.
+func ResolveGenInput(in *GenInput) {
+	if in == nil {
+		return
+	}
+	b, sc := ResolveBundle(in.SkillDir, in.Locale, in.BundleMemoryIDs())
+	in.Bundle, in.resolved = b, sc
+}
+
+// BundleMemoryIDs is the set of approved memory revisions this generation may
+// consume. Always empty in Phases 0-1 (retrieval does not exist yet); it is the
+// one place that list will come from when it does.
+func (in *GenInput) BundleMemoryIDs() []int64 {
+	if in == nil {
+		return nil
+	}
+	return in.memoryIDs
+}
+
+// SetBundleMemoryIDs records the approved revisions selected for this
+// generation. Empty by default; later phases populate it from retrieval.
+func (in *GenInput) SetBundleMemoryIDs(ids []int64) {
+	if in == nil {
+		return
+	}
+	in.memoryIDs = append([]int64(nil), ids...)
+}
+
 // ResolveBundle reads the reporting files once for one generation, returning the
 // resolved content and the Bundle describing exactly what was read. The returned
 // skillContent is what the caller must render from — resolving again after a

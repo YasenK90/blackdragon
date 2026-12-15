@@ -126,12 +126,18 @@ type GenInput struct {
 	// binding → active profile). nil = no AI narrative, deterministic skeleton
 	// only — generation must never hard-fail on a missing profile.
 	LLM *agent.Config
-	// Bundle is the resolved input set for this generation, frozen once by the
-	// caller before generation starts. It carries the fallback decisions and
-	// digests of the content actually read; BuildDoc does not consult it for
-	// rendering (it renders from the same files ResolveBundle read), and nil
-	// means the caller did not ask for a snapshot.
+	// Bundle is the resolved input set for this generation, frozen once by
+	// ResolveGenInput before generation starts. When set, BuildDoc renders from
+	// the content it recorded — not from whatever is on disk now — so an edit
+	// that lands mid-job cannot mix two versions into one report. nil means the
+	// caller did not freeze inputs; BuildDoc then reads the files itself.
 	Bundle *Bundle
+	// resolved holds the skill content the Bundle was resolved from. It is
+	// unexported so a caller cannot attach a Bundle and a different content set.
+	resolved *skillContent
+	// memoryIDs is the approved-memory selection for this generation. Empty in
+	// Phases 0-1; SetBundleMemoryIDs is how a later retrieval phase fills it.
+	memoryIDs []int64
 }
 
 // BuildDoc assembles the report JSON: skeleton defaults + AI-written narrative
@@ -142,9 +148,16 @@ func BuildDoc(ctx context.Context, pg *db.DB, in *GenInput) *reportDoc {
 	if strings.TrimSpace(in.CompanyName) == "" {
 		in.CompanyName = pick(loc, "安全服务团队", "安全服務團隊", "Security Services Team")
 	}
-	// Editable report-generation skill (skeleton + prompts), read fresh each run
-	// with a per-file fallback to the built-in defaults.
-	sk := loadSkillContent(in.SkillDir, loc)
+	// Editable report-generation skill (skeleton + prompts). When the caller
+	// froze inputs with ResolveGenInput, render from that exact content: a file
+	// edit after resolution applies to the next job, never this one.
+	var sk *skillContent
+	if in.resolved != nil {
+		sk = in.resolved
+	} else {
+		// read fresh, with a per-file fallback to the built-in defaults.
+		sk = loadSkillContent(in.SkillDir, loc)
+	}
 	doc := &reportDoc{
 		Meta: docMeta{
 			CompanyName: in.CompanyName,

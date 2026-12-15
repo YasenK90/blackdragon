@@ -79,9 +79,9 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 
 	in := s.buildReportInput(t, r.URL.Query())
 	// Freeze this generation's reporting inputs before any rendering starts, so
-	// a mid-job edit to a skill file cannot mix two versions into one report and
-	// the snapshot identifies exactly what was read.
-	in.Bundle, _ = report.ResolveBundle(in.SkillDir, in.Locale, nil)
+	// a mid-job edit to a skill file applies to the next job, not this one, and
+	// the snapshot identifies exactly the content that was rendered from.
+	report.ResolveGenInput(in)
 	taskID := t.ID
 	taskDesc := t.Description
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format"))) // ""/docx | md
