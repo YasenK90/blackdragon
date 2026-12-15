@@ -28,7 +28,7 @@ type reportSnapshotStore interface {
 //   - An error is returned for the caller to log; callers must not treat it as
 //     a generation failure.
 func recordReportSnapshot(store reportSnapshotStore, rep *db.Report, taskID string, b *report.Bundle, appRevision string) error {
-	if b == nil || store == nil {
+	if b == nil || snapshotStoreAbsent(store) {
 		return nil
 	}
 	raw, err := json.Marshal(b)
@@ -49,6 +49,20 @@ func recordReportSnapshot(store reportSnapshotStore, rep *db.Report, taskID stri
 		AppRevision:  appRevision,
 	})
 	return err
+}
+
+// snapshotStoreAbsent reports whether store cannot accept a write. A nil
+// interface and a typed-nil *db.DB are both absent: the latter compares
+// non-nil against nil, so without this check the call would reach a method on
+// a nil pointer and panic inside a job that had already succeeded.
+func snapshotStoreAbsent(store reportSnapshotStore) bool {
+	if store == nil {
+		return true
+	}
+	if pg, ok := store.(*db.DB); ok && pg == nil {
+		return true
+	}
+	return false
 }
 
 // saveReportSnapshot is the job-path wrapper: it records the snapshot when the

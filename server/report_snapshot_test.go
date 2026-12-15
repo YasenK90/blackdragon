@@ -143,3 +143,12 @@ func TestStoredSnapshotReproducesDigest(t *testing.T) {
 		t.Fatalf("recomputed digest %q != stored %q", got, f.saved[0].BundleDigest)
 	}
 }
+
+// A typed nil *db.DB passed through the interface must not panic: the
+// interface value is non-nil, so a plain `store == nil` check would let the
+// call through to a method on a nil pointer.
+func TestSaveReportSnapshotTypedNilStoreIsNoop(t *testing.T) {
+	t.Setenv("BLACKDRAGON_REPORT_LEARNING", "observe")
+	var pg *db.DB
+	saveReportSnapshot(pg, &db.Report{ID: 1}, "t", &report.Bundle{SchemaVersion: 1})
+}
