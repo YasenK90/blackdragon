@@ -19,6 +19,7 @@ type Store interface {
 	ReportTaskAudience(taskID string) (*int64, error)
 	SaveMemoryCandidate(in db.MemoryCandidateInput) (*db.MemoryCandidateResult, error)
 	ListMemoryCandidates(companyID *int64) ([]*db.MemoryCandidate, error)
+	SelectMemoryRevisions(companyID int64, locale string, sections []string, limit int) ([]*db.MemoryCandidate, error)
 	WithdrawMemorySource(id int64, reason, actor string) (revisionID int64, suspended bool, err error)
 	ArchiveMemoryRevision(id int64, reason, actor string) error
 	ArchivalCandidates(olderThan time.Time) ([]*db.MemoryRevision, error)

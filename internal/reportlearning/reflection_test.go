@@ -21,6 +21,15 @@ type fakeStore struct {
 	saves         []db.MemoryCandidateInput
 	candidates    []*db.MemoryCandidate
 	candidatesErr error
+
+	// Retrieval fields. SelectMemoryRevisions is defined in retrieval_test.go.
+	selectRevisions []*db.MemoryCandidate
+	selectErr       error
+	selectCalls     int
+	selectCompany   int64
+	selectLocale    string
+	selectSections  []string
+	selectLimit     int
 }
 
 func (f *fakeStore) ListTaskReportFeedback(string) ([]*db.ReportFeedback, error) {
