@@ -1634,6 +1634,12 @@ export const api = {
   reportSettings: () => get<ReportSettings>(`/report-settings`),
   saveReportSettings: (body: ReportSettings) => put<ReportSettings>(`/report-settings`, body),
   reportTemplates: () => get<{ templates: ReportTemplate[] }>(`/report-templates`),
+  // Reviewer feedback about a generated report, and the submission outcomes it
+  // must never be conflated with (both returned, in separate fields).
+  reportReview: (taskId: string) =>
+    get<{ feedback: ReportFeedback[]; submission_outcomes: SubmissionOutcome[] }>(`/tasks/${taskId}/report/review`),
+  reportFeedbackPost: (taskId: string, body: ReportFeedbackInput) =>
+    post<{ id: number; redacted: number }>(`/tasks/${taskId}/report/feedback`, body),
 
   // --- RBAC (ported from RedDragon) ---
   rbacMe: () => get<RbacAccess>(`/rbac/me`),
@@ -1643,6 +1649,46 @@ export const api = {
 };
 
 // --- Ported deliverable-report and RBAC types (RedDragon) ---
+export type ReportFeedbackCategory =
+  | "accuracy"
+  | "clarity"
+  | "completeness"
+  | "evidence"
+  | "remediation"
+  | "presentation"
+  | "compliance"
+  | "sensitive_data";
+
+export interface ReportFeedbackInput {
+  snapshot_id: number;
+  category: ReportFeedbackCategory;
+  verdict: string;
+  reason?: string;
+  correction?: string;
+}
+
+export interface ReportFeedback {
+  id: number;
+  snapshot_id: number;
+  task_id: string;
+  reviewer: string;
+  source: string;
+  category: string;
+  verdict: string;
+  reason: string;
+  correction: string;
+  redacted_count: number;
+  created_at: string;
+}
+
+/** A finding's program-decision stage. Deliberately separate from reviewer
+ *  feedback: "accepted" says what the program decided, not how well it read. */
+export interface SubmissionOutcome {
+  finding_id: number;
+  report_state: string;
+  reviewer_verdict: string;
+}
+
 export interface ReportRecord {
   id: number;
   task_id: string;
