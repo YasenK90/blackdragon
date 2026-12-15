@@ -93,16 +93,18 @@ Interfaces:
   ```
 
 - `db/reporting_memory.go`:
-  - `type MemoryItem struct { ID, CompanyID *int64; Category, Section, Locale string; Pinned bool; CreatedAt time.Time }`
-  - `type MemoryRevision struct { ID, ItemID, ParentRevisionID *int64; RevisionNo int; Content, ContentDigest, Status, AdmissionReason, CreatedBy string; CreatedAt time.Time }`
+  - `type MemoryItem struct { ID int64; CompanyID *int64; Category, Section, Locale string; Pinned bool; CreatedAt time.Time }`
+  - `type MemoryRevision struct { ID, ItemID int64; ParentRevisionID *int64; RevisionNo int; Content, ContentDigest, Status, AdmissionReason, CreatedBy string; CreatedAt time.Time }`
   - `type MemorySource struct { ID, RevisionID int64; FeedbackID *int64; SourceKind, EvidenceRef string; WithdrawnAt *time.Time; WithdrawalReason string; CreatedAt time.Time }`
+  - `type MemoryCandidate struct { Item MemoryItem; Revision MemoryRevision; LiveSources int }` — one revision with its item and its non-withdrawn source count, so previews and tests never need a second query.
   - `type MemoryCandidateInput struct { Category, Section, Locale string; CompanyID *int64; Content, ContentDigest, Status, AdmissionReason, CreatedBy string; FeedbackIDs []int64 }`
-  - `SaveMemoryCandidate(in MemoryCandidateInput) (*MemoryCandidateResult, error)` — one transaction: find-or-create the item for the slot, find an existing revision by `(item_id, content_digest)` or create the next `revision_no` with `parent_revision_id` = the item's latest revision, then insert one source per feedback id. Idempotent: a second identical call adds no item, revision or source. Returns the item/revision ids and whether anything was created.
+  - `type MemoryCandidateResult struct { ItemID, RevisionID int64; CreatedItem, CreatedRevision bool; AddedSources int }`
+  - `SaveMemoryCandidate(in MemoryCandidateInput) (*MemoryCandidateResult, error)` — one transaction: find-or-create the item for the slot (lock the item row so revision numbering serializes), find an existing revision by `(item_id, content_digest)` or create the next `revision_no` with `parent_revision_id` = the item's latest revision, then insert one source per feedback id. Idempotent: a second identical call adds no item, revision or source. An existing revision's status is never promoted (a quarantined revision stays quarantined). Returns the ids and what was created.
   - `GetMemoryItem(id int64) (*MemoryItem, error)`
   - `ListMemoryRevisions(itemID int64) ([]*MemoryRevision, error)`
   - `ListMemorySources(revisionID int64) ([]*MemorySource, error)`
-  - `ListMemoryCandidates(companyID *int64) ([]*MemoryRevision, error)` — `candidate`/`validated` revisions for one audience (`NULL` = unavailable), newest first, each with its item fields. Used by previews and tests.
-  - `EligibleMemoryRevisions(companyID int64) ([]*MemoryRevision, error)` — only `validated` revisions with at least one non-withdrawn source for that exact company. `companyID <= 0` returns none.
+  - `ListMemoryCandidates(companyID *int64) ([]*MemoryCandidate, error)` — `candidate`/`validated` revisions for one audience (`NULL` = unavailable), newest first, with item fields and live source count. Used by previews and tests.
+  - `EligibleMemoryRevisions(companyID int64) ([]*MemoryCandidate, error)` — only `validated` revisions with at least one non-withdrawn source for that exact company. `companyID <= 0` returns none.
   - `ReportTaskAudience(taskID string) (*int64, error)` — the task's single `approved_by_operator` company from `task_scope`; nil when zero or several (ambiguous), mirroring `lessonExtractCompanyID`.
 
 Tests (integration, skipped without a DSN):
