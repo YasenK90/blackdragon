@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -113,5 +114,32 @@ func TestSaveReportSnapshotHonoursMode(t *testing.T) {
 				t.Fatalf("mode %q wrote %d snapshots, want %d", mode, f.calls, want)
 			}
 		})
+	}
+}
+
+// The stored row must be enough to reproduce the digest later: unmarshalling
+// the bundle JSON that was written and hashing it again must yield the stored
+// digest. Without this, a snapshot identifies nothing.
+func TestStoredSnapshotReproducesDigest(t *testing.T) {
+	t.Setenv("BLACKDRAGON_REPORT_LEARNING", "observe")
+	f := &fakeSnapshotStore{}
+	b := &report.Bundle{
+		SchemaVersion:     1,
+		Locale:            "zh-CN",
+		TemplateDigests:   map[string]string{"skeleton/zh-CN/tools.json": "abc", "skeleton/zh-CN/standards.json": "def"},
+		FallbackDecisions: []report.FallbackDecision{{File: "prompts/vuln-narrative.tmpl", Source: "builtin", Reason: "missing"}},
+		MemoryRevisionIDs: []int64{9, 3},
+		ModelConfigID:     "profile-4",
+	}
+	saveReportSnapshot(f, &db.Report{ID: 1}, "t", b)
+	if len(f.saved) != 1 {
+		t.Fatalf("saved %d", len(f.saved))
+	}
+	var loaded report.Bundle
+	if err := json.Unmarshal(f.saved[0].Bundle, &loaded); err != nil {
+		t.Fatalf("stored bundle is not loadable: %v", err)
+	}
+	if got := loaded.Digest(); got != f.saved[0].BundleDigest {
+		t.Fatalf("recomputed digest %q != stored %q", got, f.saved[0].BundleDigest)
 	}
 }
