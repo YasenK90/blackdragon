@@ -257,3 +257,27 @@ func TestResolvedInputsAreUsedForRendering(t *testing.T) {
 		t.Fatalf("methodology intro = %q", doc.MethodologyIntro)
 	}
 }
+
+// The fallback decision list is per-locale: resolving zh-CN must describe the
+// zh-CN files, not another locale's. A bundle that named the wrong files would
+// claim to record inputs the generation never read.
+func TestResolveBundleDecisionsFollowLocale(t *testing.T) {
+	b, _ := ResolveBundle("", "zh-TW", nil)
+	if b.Locale != "zh-TW" {
+		t.Fatalf("bundle locale = %q", b.Locale)
+	}
+	for _, d := range b.FallbackDecisions {
+		if strings.Contains(d.File, "skeleton/zh-CN/") || strings.Contains(d.File, "skeleton/en-US/") {
+			t.Fatalf("zh-TW bundle recorded another locale's file: %s", d.File)
+		}
+	}
+	found := false
+	for _, d := range b.FallbackDecisions {
+		if strings.Contains(d.File, "skeleton/zh-TW/tools.json") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("zh-TW bundle did not record its own tools.json: %v", keysOfDecisions(b.FallbackDecisions))
+	}
+}
