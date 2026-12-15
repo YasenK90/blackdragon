@@ -10,15 +10,17 @@ import (
 
 // fakeStore is an in-memory Store. Reflection unit tests never touch a database.
 type fakeStore struct {
-	feedback    []*db.ReportFeedback
-	feedbackErr error
-	snapshots   map[int64]*db.ReportSnapshot
-	snapshotErr error
-	audience    *int64
-	audienceErr error
-	result      *db.MemoryCandidateResult
-	saveErr     error
-	saves       []db.MemoryCandidateInput
+	feedback      []*db.ReportFeedback
+	feedbackErr   error
+	snapshots     map[int64]*db.ReportSnapshot
+	snapshotErr   error
+	audience      *int64
+	audienceErr   error
+	result        *db.MemoryCandidateResult
+	saveErr       error
+	saves         []db.MemoryCandidateInput
+	candidates    []*db.MemoryCandidate
+	candidatesErr error
 }
 
 func (f *fakeStore) ListTaskReportFeedback(string) ([]*db.ReportFeedback, error) {
@@ -45,6 +47,10 @@ func (f *fakeStore) SaveMemoryCandidate(in db.MemoryCandidateInput) (*db.MemoryC
 		return f.result, nil
 	}
 	return &db.MemoryCandidateResult{ItemID: 1, RevisionID: 1, CreatedItem: true, CreatedRevision: true}, nil
+}
+
+func (f *fakeStore) ListMemoryCandidates(*int64) ([]*db.MemoryCandidate, error) {
+	return f.candidates, f.candidatesErr
 }
 
 // Lifecycle methods are stubs: reflection unit tests do not exercise them. The
