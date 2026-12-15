@@ -51,10 +51,14 @@ func recordReportSnapshot(store reportSnapshotStore, rep *db.Report, taskID stri
 	return err
 }
 
-// saveReportSnapshot is the job-path wrapper: it records the snapshot and logs
-// a failure instead of returning it, because at that point the artifact is
-// already on disk.
+// saveReportSnapshot is the job-path wrapper: it records the snapshot when the
+// configured mode records at all, and logs a failure instead of returning it,
+// because at that point the artifact is already on disk. In "off" mode (the
+// default) nothing is written.
 func saveReportSnapshot(store reportSnapshotStore, rep *db.Report, taskID string, b *report.Bundle) {
+	if !reportLearningRecordsSnapshot(reportLearningMode()) {
+		return
+	}
 	if err := recordReportSnapshot(store, rep, taskID, b, BuildVersion); err != nil {
 		log.Printf("[report] snapshot for task %s not recorded: %v", taskID, err)
 	}

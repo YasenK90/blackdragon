@@ -94,7 +94,24 @@ func (f *fakeSnapshotStore) SaveReportSnapshot(s db.ReportSnapshot) (int64, erro
 }
 
 // The job-path wrapper must tolerate a nil store (a server without a DB) and
-// never panic or log a failure into a generation that otherwise succeeded.
+// never panic or log a failure into a generation that otherwise succeeded. The
+// mode is enabled so the call actually reaches the nil-store branch.
 func TestSaveReportSnapshotNilStoreIsNoop(t *testing.T) {
+	t.Setenv("BLACKDRAGON_REPORT_LEARNING", "observe")
 	saveReportSnapshot(nil, &db.Report{ID: 1}, "t", &report.Bundle{SchemaVersion: 1})
+}
+
+// Off mode writes nothing; an enabled mode writes exactly one snapshot. This is
+// the switch's whole effect in Phases 0-1.
+func TestSaveReportSnapshotHonoursMode(t *testing.T) {
+	for mode, want := range map[string]int{"": 0, "off": 0, "bogus": 0, "observe": 1, "shadow": 1, "approved": 1} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("BLACKDRAGON_REPORT_LEARNING", mode)
+			f := &fakeSnapshotStore{}
+			saveReportSnapshot(f, &db.Report{ID: 3}, "task-mode", &report.Bundle{SchemaVersion: 1, Locale: "en-US"})
+			if f.calls != want {
+				t.Fatalf("mode %q wrote %d snapshots, want %d", mode, f.calls, want)
+			}
+		})
+	}
 }
