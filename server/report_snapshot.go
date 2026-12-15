@@ -7,7 +7,9 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
+	"strings"
 
 	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/report"
@@ -23,6 +25,9 @@ type reportSnapshotStore interface {
 // recordReportSnapshot stores the resolved bundle for one generation.
 //
 //   - A nil bundle writes nothing: there is no input set to record.
+//   - An empty task id is refused: (task_id, bundle_digest) is the uniqueness
+//     key, so two tasks with identical inputs would otherwise collapse into one
+//     snapshot and one of them would lose its input record.
 //   - A nil report row (the report-list write failed) still records the inputs
 //     with a NULL link, because the digest is useful even without the artifact.
 //   - An error is returned for the caller to log; callers must not treat it as
@@ -30,6 +35,9 @@ type reportSnapshotStore interface {
 func recordReportSnapshot(store reportSnapshotStore, rep *db.Report, taskID string, b *report.Bundle, appRevision string) error {
 	if b == nil || snapshotStoreAbsent(store) {
 		return nil
+	}
+	if strings.TrimSpace(taskID) == "" {
+		return errors.New("report snapshot needs a task id")
 	}
 	raw, err := json.Marshal(b)
 	if err != nil {

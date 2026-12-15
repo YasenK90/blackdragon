@@ -152,3 +152,18 @@ func TestSaveReportSnapshotTypedNilStoreIsNoop(t *testing.T) {
 	var pg *db.DB
 	saveReportSnapshot(pg, &db.Report{ID: 1}, "t", &report.Bundle{SchemaVersion: 1})
 }
+
+// A snapshot with no task identity must be refused: (task_id, bundle_digest) is
+// the uniqueness key, so an empty task id would let two different tasks with
+// identical inputs collapse into one row.
+func TestRecordReportSnapshotRequiresTaskID(t *testing.T) {
+	t.Setenv("BLACKDRAGON_REPORT_LEARNING", "observe")
+	f := &fakeSnapshotStore{}
+	err := recordReportSnapshot(f, &db.Report{ID: 1}, "", &report.Bundle{SchemaVersion: 1}, "")
+	if err == nil {
+		t.Fatal("empty task id was accepted")
+	}
+	if f.calls != 0 {
+		t.Fatalf("store called %d times with an empty task id, want 0", f.calls)
+	}
+}
