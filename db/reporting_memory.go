@@ -397,6 +397,37 @@ func (d *DB) EligibleMemoryRevisions(companyID int64) ([]*MemoryCandidate, error
 	return scanMemoryCandidates(rows)
 }
 
+// SelectMemoryRevisions returns the revisions the Phase 4 selector may consume:
+// validated revisions with at least one live (non-withdrawn) source, at exactly
+// companyID's audience, in exactly locale, and only in the requested sections.
+// It is read-only: it inserts, updates and deletes nothing and records no
+// decision. Phase 3's EligibleMemoryRevisions remains the unfiltered view its
+// exit-gate tests pin.
+func (d *DB) SelectMemoryRevisions(companyID int64, locale string, sections []string, limit int) ([]*MemoryCandidate, error) {
+	if companyID <= 0 || locale == "" || len(sections) == 0 {
+		return []*MemoryCandidate{}, nil
+	}
+	if limit <= 0 {
+		limit = 200
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	rows, err := d.Query(memoryCandidateSelect+`
+		WHERE i.company_id = $1
+		  AND i.locale = $2
+		  AND i.section = ANY($3)
+		  AND r.status = 'validated'
+		  AND EXISTS (SELECT 1 FROM report_memory_sources s
+		              WHERE s.revision_id = r.id AND s.withdrawn_at IS NULL)
+		ORDER BY i.section, r.id
+		LIMIT $4`, companyID, locale, sections, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanMemoryCandidates(rows)
+}
+
 func scanMemoryCandidates(rows *sql.Rows) ([]*MemoryCandidate, error) {
 	defer rows.Close()
 	out := []*MemoryCandidate{}
