@@ -42,7 +42,7 @@ type feedbackRequest struct {
 	Verdict       string `json:"verdict"`
 	Reason        string `json:"reason"`
 	Correction    string `json:"correction"`
-	Source        string `json:"source"`
+	Source        string `json:"-"` // fixed by the handler; never accepted from the body
 	RedactedCount int    `json:"-"` // computed, never accepted from the body
 }
 
@@ -72,8 +72,6 @@ func validateFeedbackInput(in feedbackRequest) (feedbackRequest, error) {
 	in.Verdict = strings.TrimSpace(in.Verdict)
 	in.Reason = strings.TrimSpace(in.Reason)
 	in.Correction = strings.TrimSpace(in.Correction)
-	in.Source = strings.TrimSpace(in.Source)
-
 	if in.SnapshotID <= 0 {
 		return in, errors.New("feedback must name the snapshot it is about")
 	}
@@ -83,12 +81,10 @@ func validateFeedbackInput(in feedbackRequest) (feedbackRequest, error) {
 	if !db.ValidFeedbackCategoryFor(in.Category, in.Verdict) {
 		return in, errors.New("verdict does not apply to this category")
 	}
-	if in.Source == "" {
-		in.Source = db.FeedbackSourceHuman
-	}
-	if !db.ValidFeedbackSource(in.Source) {
-		return in, errors.New("unknown feedback source")
-	}
+	// Provenance is not caller-asserted: this endpoint is the human UI, so the
+	// source is fixed. A future operator import gets its own path and sets
+	// db.FeedbackSourceImport there.
+	in.Source = db.FeedbackSourceHuman
 	if len(in.Reason) > maxFeedbackText || len(in.Correction) > maxFeedbackText {
 		return in, errors.New("feedback text is too long")
 	}

@@ -336,3 +336,66 @@ func TestFeedbackRowsDoNotChangeRenderedReport(t *testing.T) {
 		t.Fatal("feedback rows changed the rendered report")
 	}
 }
+
+// Exit gate: derived records exclude sensitive values. A submission carrying a
+// URL, an email and a private IP stores placeholders only — checked against the
+// row as the database returns it, not against the value the handler had.
+func TestStoredFeedbackContainsNoSensitiveValues(t *testing.T) {
+	s, key := feedbackTestServer(t)
+	taskID, snapID := feedbackFixture(t, s)
+	tok, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := fmt.Sprintf(`{"snapshot_id":%d,"category":"evidence","verdict":"3","reason":"cites https://staging.example.com/x and admin@corp.internal","correction":"drop 10.1.2.3"}`, snapID)
+	req := feedbackHTTP(t, "POST", "/api/tasks/"+taskID+"/report/feedback", taskID, body)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	w := httptest.NewRecorder()
+	s.reportFeedbackPost(w, req)
+	if w.Code != 201 {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	rows, err := s.m.pg.ListReportFeedback(snapID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("stored %d rows", len(rows))
+	}
+	stored := rows[0].Reason + "\n" + rows[0].Correction
+	for _, raw := range []string{"staging.example.com", "admin@corp.internal", "10.1.2.3"} {
+		if strings.Contains(stored, raw) {
+			t.Fatalf("stored row still contains %q:\n%s", raw, stored)
+		}
+	}
+	if rows[0].RedactedCount == 0 {
+		t.Fatal("redacted_count not recorded")
+	}
+}
+
+// A caller cannot assert its own provenance: the HTTP path is human input, so a
+// body-supplied source is ignored. "import" is reserved for an operator path
+// that does not exist yet.
+func TestFeedbackSourceIsNotCallerAsserted(t *testing.T) {
+	s, key := feedbackTestServer(t)
+	taskID, snapID := feedbackFixture(t, s)
+	tok, err := signJWT(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := fmt.Sprintf(`{"snapshot_id":%d,"category":"accuracy","verdict":"correct","source":"import"}`, snapID)
+	req := feedbackHTTP(t, "POST", "/api/tasks/"+taskID+"/report/feedback", taskID, body)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	w := httptest.NewRecorder()
+	s.reportFeedbackPost(w, req)
+	if w.Code != 201 {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	rows, err := s.m.pg.ListReportFeedback(snapID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Source != db.FeedbackSourceHuman {
+		t.Fatalf("source = %q, want human (caller-asserted source must be ignored)", rows[0].Source)
+	}
+}
