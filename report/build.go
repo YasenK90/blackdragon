@@ -126,6 +126,12 @@ type GenInput struct {
 	// binding → active profile). nil = no AI narrative, deterministic skeleton
 	// only — generation must never hard-fail on a missing profile.
 	LLM *agent.Config
+	// Bundle is the resolved input set for this generation, frozen once by the
+	// caller before generation starts. It carries the fallback decisions and
+	// digests of the content actually read; BuildDoc does not consult it for
+	// rendering (it renders from the same files ResolveBundle read), and nil
+	// means the caller did not ask for a snapshot.
+	Bundle *Bundle
 }
 
 // BuildDoc assembles the report JSON: skeleton defaults + AI-written narrative

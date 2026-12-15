@@ -1,6 +1,8 @@
 package report
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -180,4 +182,40 @@ func keysOfDecisions(ds []FallbackDecision) []string {
 		out = append(out, d.File)
 	}
 	return out
+}
+
+// Attaching a bundle must not change what the renderer produces: the bundle is
+// a record of the inputs, never an input itself. Two builds of the same input
+// — one with a bundle attached, one without — must serialize identically.
+func TestBundleDoesNotChangeRenderedDoc(t *testing.T) {
+	dir := t.TempDir()
+	if err := SeedSkillFiles(dir); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	in := func() *GenInput {
+		return &GenInput{
+			CompanyName: "Acme Security",
+			ClientName:  "Client",
+			ProjectName: "Project",
+			Locale:      "en-US",
+			SkillDir:    dir,
+			Findings: []FindingInput{
+				{FindingID: 1, VulnClass: "xss", Severity: "high", Summary: "reflected xss", PoC: "GET /?q=<script>"},
+			},
+		}
+	}
+	plain, err := json.MarshalIndent(BuildDoc(context.Background(), nil, in()), "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withBundle := in()
+	b, _ := ResolveBundle(dir, "en-US", nil)
+	withBundle.Bundle = b
+	bundled, err := json.MarshalIndent(BuildDoc(context.Background(), nil, withBundle), "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(plain) != string(bundled) {
+		t.Fatalf("bundle changed the rendered document")
+	}
 }

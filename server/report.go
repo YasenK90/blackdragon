@@ -14,6 +14,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -77,6 +78,10 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 	s.reportMu.Unlock()
 
 	in := s.buildReportInput(t, r.URL.Query())
+	// Freeze this generation's reporting inputs before any rendering starts, so
+	// a mid-job edit to a skill file cannot mix two versions into one report and
+	// the snapshot identifies exactly what was read.
+	in.Bundle, _ = report.ResolveBundle(in.SkillDir, in.Locale, nil)
 	taskID := t.ID
 	taskDesc := t.Description
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format"))) // ""/docx | md
@@ -152,7 +157,16 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 		if fi, e := os.Stat(outPath); e == nil {
 			size = fi.Size()
 		}
-		_, _ = s.m.pg.AddReport(taskID, taskDesc, filepath.Base(outPath), outPath, size, in.CompanyName)
+		repID, addErr := s.m.pg.AddReport(taskID, taskDesc, filepath.Base(outPath), outPath, size, in.CompanyName)
+		// Record WHICH inputs produced this report. Runs after the artifact and
+		// the report row; a failure here is logged and never fails the job.
+		var rep *db.Report
+		if addErr == nil {
+			rep = &db.Report{ID: repID}
+		} else {
+			log.Printf("[report] task %s generated but not added to the report list: %v", taskID, addErr)
+		}
+		saveReportSnapshot(s.m.pg, rep, taskID, in.Bundle)
 	}()
 	writeJSON(w, 202, snap)
 }
