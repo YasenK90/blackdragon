@@ -147,6 +147,50 @@ func (s *Service) Retrieve(companyID int64, locale string, sections []string, li
 	return result, nil
 }
 
+// shadowSelectMsg is the one line every shadow selection emits.
+const shadowSelectMsg = "report memory shadow selection"
+
+// ShadowSelect runs the selector for one task in shadow mode: it resolves the
+// task's audience, selects the eligible revisions Retrieve would select, and
+// records the outcome in one structured log line. It is read-only — no memory
+// row, decision or status changes, and the deliverable is untouched.
+//
+// A task with no single audience (nil, e.g. a company-less task) selects
+// nothing and reports Reason "ambiguous_audience" without querying memory. The
+// log line keeps its shape there too: company_id is logged as 0, since there is
+// no company to name and an absent attribute would make the line harder to
+// parse than a sentinel.
+func (s *Service) ShadowSelect(taskID, locale string, sections []string, limits RetrievalLimits) (RetrievalResult, error) {
+	companyID, err := s.store.ReportTaskAudience(taskID)
+	if err != nil {
+		return RetrievalResult{}, err
+	}
+	if companyID == nil {
+		result := RetrievalResult{Reason: "ambiguous_audience"}
+		s.logger.Info(shadowSelectMsg,
+			"task_id", taskID,
+			"company_id", int64(0),
+			"selected", result.IDs(),
+			"considered", result.Considered,
+			"dropped", result.Dropped,
+			"reason", result.Reason)
+		return result, nil
+	}
+
+	result, err := s.Retrieve(*companyID, locale, sections, limits)
+	if err != nil {
+		return RetrievalResult{}, err
+	}
+	s.logger.Info(shadowSelectMsg,
+		"task_id", taskID,
+		"company_id", *companyID,
+		"selected", result.IDs(),
+		"considered", result.Considered,
+		"dropped", result.Dropped,
+		"reason", result.Reason)
+	return result, nil
+}
+
 // normalizeRetrievalSections trims each name, drops empty and unknown names and
 // dedupes while keeping the caller's first-occurrence order.
 func normalizeRetrievalSections(sections []string) []string {

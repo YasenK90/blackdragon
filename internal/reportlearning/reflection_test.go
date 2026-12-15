@@ -30,6 +30,11 @@ type fakeStore struct {
 	selectLocale    string
 	selectSections  []string
 	selectLimit     int
+
+	// Lifecycle call counters, so shadow-selection tests can prove the run
+	// touched no row.
+	withdrawCalls int
+	archiveCalls  int
 }
 
 func (f *fakeStore) ListTaskReportFeedback(string) ([]*db.ReportFeedback, error) {
@@ -65,10 +70,14 @@ func (f *fakeStore) ListMemoryCandidates(*int64) ([]*db.MemoryCandidate, error) 
 // Lifecycle methods are stubs: reflection unit tests do not exercise them. The
 // lifecycle integration tests use *db.DB.
 func (f *fakeStore) WithdrawMemorySource(int64, string, string) (int64, bool, error) {
+	f.withdrawCalls++
 	return 0, false, nil
 }
 
-func (f *fakeStore) ArchiveMemoryRevision(int64, string, string) error { return nil }
+func (f *fakeStore) ArchiveMemoryRevision(int64, string, string) error {
+	f.archiveCalls++
+	return nil
+}
 
 func (f *fakeStore) ArchivalCandidates(time.Time) ([]*db.MemoryRevision, error) {
 	return nil, nil

@@ -5,6 +5,7 @@
 package reportlearning
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/blackdragon/blackdragon/db"
@@ -26,7 +27,20 @@ type Store interface {
 }
 
 // Service reflects task feedback into candidate reporting memory.
-type Service struct{ store Store }
+type Service struct {
+	store  Store
+	logger *slog.Logger
+}
 
-// New returns a Service backed by store.
-func New(store Store) *Service { return &Service{store: store} }
+// New returns a Service backed by store that logs through slog.Default().
+func New(store Store) *Service { return NewWithLogger(store, nil) }
+
+// NewWithLogger is New with an explicit logger, so callers (and tests) can route
+// the service's operational lines somewhere other than the process default. A
+// nil logger means slog.Default().
+func NewWithLogger(store Store, logger *slog.Logger) *Service {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Service{store: store, logger: logger}
+}

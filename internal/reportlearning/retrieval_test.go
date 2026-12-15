@@ -1,7 +1,10 @@
 package reportlearning
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"reflect"
 	"testing"
 
@@ -298,5 +301,199 @@ func TestRetrieveStoreError(t *testing.T) {
 	store := &fakeStore{selectErr: errors.New("boom")}
 	if _, err := New(store).Retrieve(1, "en", []string{db.MemorySectionFindings}, DefaultRetrievalLimits()); err == nil {
 		t.Fatal("Retrieve err = nil, want the store error")
+	}
+}
+
+// shadowLogger returns a Service whose logs go to buf as one JSON object per
+// line, plus buf itself.
+func shadowLogger(store Store) (*Service, *bytes.Buffer) {
+	var buf bytes.Buffer
+	return NewWithLogger(store, slog.New(slog.NewJSONHandler(&buf, nil))), &buf
+}
+
+// logLines decodes every non-empty JSON line buf holds. Handlers may emit a
+// trailing newline, never content without one.
+func logLines(t *testing.T, buf *bytes.Buffer) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for _, raw := range bytes.Split(buf.Bytes(), []byte("\n")) {
+		if len(bytes.TrimSpace(raw)) == 0 {
+			continue
+		}
+		var line map[string]any
+		if err := json.Unmarshal(raw, &line); err != nil {
+			t.Fatalf("log line %q is not JSON: %v", raw, err)
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// logIDs reads the "selected" attribute of a decoded log line as int64s.
+func logIDs(t *testing.T, line map[string]any) []int64 {
+	t.Helper()
+	raw, ok := line["selected"].([]any)
+	if !ok {
+		t.Fatalf("selected = %#v, want an array", line["selected"])
+	}
+	out := make([]int64, len(raw))
+	for i, v := range raw {
+		f, ok := v.(float64)
+		if !ok {
+			t.Fatalf("selected[%d] = %#v, want a number", i, v)
+		}
+		out[i] = int64(f)
+	}
+	return out
+}
+
+// A task with no single audience must select nothing and must not query memory;
+// ambiguity is a refusal, not a wider search.
+func TestShadowSelectAmbiguousAudience(t *testing.T) {
+	store := &fakeStore{audience: nil}
+	svc, buf := shadowLogger(store)
+
+	got, err := svc.ShadowSelect("42", "en", []string{db.MemorySectionFindings}, DefaultRetrievalLimits())
+	if err != nil {
+		t.Fatalf("ShadowSelect: %v", err)
+	}
+	if len(got.Selected) != 0 || got.Considered != 0 || got.Dropped != 0 {
+		t.Fatalf("result = %+v, want an empty selection", got)
+	}
+	if got.Reason != "ambiguous_audience" {
+		t.Fatalf("reason = %q, want ambiguous_audience", got.Reason)
+	}
+	if store.selectCalls != 0 {
+		t.Fatalf("memory queried %d times with no audience, want 0", store.selectCalls)
+	}
+	if len(store.saves) != 0 || store.withdrawCalls != 0 || store.archiveCalls != 0 {
+		t.Fatalf("shadow run wrote: saves %d, withdraws %d, archives %d",
+			len(store.saves), store.withdrawCalls, store.archiveCalls)
+	}
+
+	lines := logLines(t, buf)
+	if len(lines) != 1 {
+		t.Fatalf("logged %d lines, want exactly 1: %v", len(lines), lines)
+	}
+	if lines[0]["reason"] != "ambiguous_audience" {
+		t.Fatalf("logged reason = %#v, want ambiguous_audience", lines[0]["reason"])
+	}
+	if lines[0]["task_id"] != "42" {
+		t.Fatalf("logged task_id = %#v, want 42", lines[0]["task_id"])
+	}
+	if _, ok := lines[0]["company_id"]; !ok {
+		t.Fatalf("ambiguous line has no company_id attribute: %v", lines[0])
+	}
+}
+
+// A successful shadow run logs exactly one line naming what it chose and the
+// counts behind the choice.
+func TestShadowSelectLogsSelection(t *testing.T) {
+	company := int64(7)
+	store := &fakeStore{
+		audience: &company,
+		selectRevisions: []*db.MemoryCandidate{
+			retrievalCandidate(3, 30, db.MemorySectionFindings, "ccc", 1),
+			retrievalCandidate(1, 10, db.MemorySectionFindings, "aaaa", 2),
+			retrievalCandidate(2, 20, db.MemorySectionFindings, "bb", 2),
+			retrievalCandidate(4, 40, db.MemorySectionFindings, "zz", 2),
+		},
+	}
+	svc, buf := shadowLogger(store)
+
+	got, err := svc.ShadowSelect("42", "en", []string{db.MemorySectionFindings}, RetrievalLimits{PerSection: 2})
+	if err != nil {
+		t.Fatalf("ShadowSelect: %v", err)
+	}
+	// Ranking: live 2 before live 1; inside live 2, shorter content first, then
+	// the lower id. PerSection 2 keeps ids 2 and 4 and drops the rest.
+	if want := []int64{2, 4}; !reflect.DeepEqual(got.IDs(), want) {
+		t.Fatalf("IDs() = %v, want %v", got.IDs(), want)
+	}
+	if store.selectCalls != 1 || store.selectCompany != company || store.selectLocale != "en" || store.selectLimit != 0 {
+		t.Fatalf("store call = {calls %d, company %d, locale %q, limit %d}, want {1, %d, \"en\", 0}",
+			store.selectCalls, store.selectCompany, store.selectLocale, store.selectLimit, company)
+	}
+
+	lines := logLines(t, buf)
+	if len(lines) != 1 {
+		t.Fatalf("logged %d lines, want exactly 1: %v", len(lines), lines)
+	}
+	line := lines[0]
+	if line["msg"] != shadowSelectMsg {
+		t.Fatalf("msg = %#v, want %q", line["msg"], shadowSelectMsg)
+	}
+	if line["task_id"] != "42" {
+		t.Fatalf("task_id = %#v, want 42", line["task_id"])
+	}
+	if line["company_id"] != float64(company) {
+		t.Fatalf("company_id = %#v, want %d", line["company_id"], company)
+	}
+	if ids := logIDs(t, line); !reflect.DeepEqual(ids, []int64{2, 4}) {
+		t.Fatalf("logged selected = %v, want [2 4] in result order", ids)
+	}
+	if line["considered"] != float64(4) || line["dropped"] != float64(2) {
+		t.Fatalf("logged considered/dropped = %#v/%#v, want 4/2", line["considered"], line["dropped"])
+	}
+	if line["reason"] != "" {
+		t.Fatalf("logged reason = %#v, want empty on success", line["reason"])
+	}
+}
+
+// A store failure propagates unchanged and logs nothing: there is no selection
+// to report.
+func TestShadowSelectReturnsStoreError(t *testing.T) {
+	t.Run("audience", func(t *testing.T) {
+		want := errors.New("audience failed")
+		store := &fakeStore{audienceErr: want}
+		svc, buf := shadowLogger(store)
+
+		if _, err := svc.ShadowSelect("42", "en", []string{db.MemorySectionFindings}, DefaultRetrievalLimits()); !errors.Is(err, want) {
+			t.Fatalf("error = %v, want %v", err, want)
+		}
+		if store.selectCalls != 0 {
+			t.Fatalf("memory queried %d times after an audience error", store.selectCalls)
+		}
+		if lines := logLines(t, buf); len(lines) != 0 {
+			t.Fatalf("logged %d lines after an audience error, want 0: %v", len(lines), lines)
+		}
+	})
+
+	t.Run("selection", func(t *testing.T) {
+		want := errors.New("select failed")
+		company := int64(7)
+		store := &fakeStore{audience: &company, selectErr: want}
+		svc, buf := shadowLogger(store)
+
+		if _, err := svc.ShadowSelect("42", "en", []string{db.MemorySectionFindings}, DefaultRetrievalLimits()); !errors.Is(err, want) {
+			t.Fatalf("error = %v, want %v", err, want)
+		}
+		if lines := logLines(t, buf); len(lines) != 0 {
+			t.Fatalf("logged %d lines after a select error, want 0: %v", len(lines), lines)
+		}
+	})
+}
+
+// Shadow mode is read-only: a full run queries memory and writes nothing.
+func TestShadowSelectIsReadOnly(t *testing.T) {
+	company := int64(7)
+	store := &fakeStore{
+		audience:        &company,
+		selectRevisions: []*db.MemoryCandidate{retrievalCandidate(1, 10, db.MemorySectionFindings, "a", 1)},
+	}
+	svc, _ := shadowLogger(store)
+
+	if _, err := svc.ShadowSelect("42", "en", []string{db.MemorySectionFindings}, DefaultRetrievalLimits()); err != nil {
+		t.Fatalf("ShadowSelect: %v", err)
+	}
+	if store.selectCalls != 1 {
+		t.Fatalf("select calls = %d, want 1", store.selectCalls)
+	}
+	if len(store.saves) != 0 {
+		t.Fatalf("shadow run saved %d memory candidates, want 0", len(store.saves))
+	}
+	if store.withdrawCalls != 0 || store.archiveCalls != 0 {
+		t.Fatalf("shadow run called lifecycle: withdraws %d, archives %d, want 0/0",
+			store.withdrawCalls, store.archiveCalls)
 	}
 }
