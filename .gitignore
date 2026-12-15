@@ -66,3 +66,6 @@ posture-runs/
 
 # benchmark runner output (one dir per run)
 benchmark-results/
+
+# git worktrees created by the superpowers worktree skill
+/.worktrees/
