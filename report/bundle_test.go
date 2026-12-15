@@ -18,17 +18,17 @@ func sha256Hex(t *testing.T, b []byte) string {
 // resolutions cannot identify which inputs produced a report.
 func TestBundleDigestStableAndOrderIndependent(t *testing.T) {
 	a := &Bundle{
-		Revision:    "rev-1",
-		Locale:      "en-US",
+		Revision:      "rev-1",
+		Locale:        "en-US",
 		SchemaVersion: 1,
 		TemplateDigests: map[string]string{
-			"skeleton/en-US/tools.json":   "aaa",
+			"skeleton/en-US/tools.json":     "aaa",
 			"skeleton/en-US/standards.json": "bbb",
 		},
 	}
 	b := &Bundle{
-		Revision:    "rev-1",
-		Locale:      "en-US",
+		Revision:      "rev-1",
+		Locale:        "en-US",
 		SchemaVersion: 1,
 		TemplateDigests: map[string]string{
 			"skeleton/en-US/standards.json": "bbb",
