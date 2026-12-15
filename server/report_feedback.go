@@ -12,8 +12,11 @@ package server
 // verification gates.
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/blackdragon/blackdragon/db"
@@ -98,4 +101,108 @@ func validateFeedbackInput(in feedbackRequest) (feedbackRequest, error) {
 	in.Correction, correctionN = sanitizeFeedback(in.Correction)
 	in.RedactedCount = reasonN + correctionN
 	return in, nil
+}
+
+// ---------------------------------------------------------------------------
+// HTTP endpoints
+// ---------------------------------------------------------------------------
+
+// POST /api/tasks/{id}/report/feedback
+//
+// The reviewer is the session token's subject; a body field cannot set it. The
+// snapshot must belong to this task, so feedback can only be attached to a
+// report the caller is looking at. Everything stored is the validated,
+// redacted form.
+func (s *Server) reportFeedbackPost(w http.ResponseWriter, r *http.Request) {
+	reviewer := s.approver(r)
+	if reviewer == "" {
+		writeErr(w, 401, "Unauthorized")
+		return
+	}
+	t := s.m.ResolveTask(r.PathValue("id"))
+	if t == nil {
+		writeErr(w, 404, "no such task")
+		return
+	}
+	var req feedbackRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&req); err != nil {
+		writeErr(w, 400, "invalid JSON body")
+		return
+	}
+	req, err := validateFeedbackInput(req)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	snap, err := s.m.pg.GetReportSnapshot(req.SnapshotID)
+	if err != nil {
+		writeErr(w, 500, "cannot load snapshot")
+		return
+	}
+	if snap == nil || snap.TaskID != t.ID {
+		// 404 for a snapshot of another task, so its existence is not
+		// confirmed to a caller who may not know it.
+		writeErr(w, 404, "no such snapshot for this task")
+		return
+	}
+	id, err := s.m.pg.SaveReportFeedback(db.ReportFeedback{
+		SnapshotID:    req.SnapshotID,
+		TaskID:        t.ID,
+		Reviewer:      reviewer,
+		Source:        req.Source,
+		Category:      req.Category,
+		Verdict:       req.Verdict,
+		Reason:        req.Reason,
+		Correction:    req.Correction,
+		RedactedCount: req.RedactedCount,
+	})
+	if err != nil {
+		writeErr(w, 500, "cannot store feedback")
+		return
+	}
+	writeJSON(w, 201, map[string]any{"id": id, "redacted": req.RedactedCount})
+}
+
+// GET /api/tasks/{id}/report/feedback?snapshot_id=
+//
+// Returns the task's feedback for one snapshot, or all of the task's feedback
+// when no snapshot is named. Read-only and session-gated.
+func (s *Server) reportFeedbackList(w http.ResponseWriter, r *http.Request) {
+	if s.approver(r) == "" {
+		writeErr(w, 401, "Unauthorized")
+		return
+	}
+	t := s.m.ResolveTask(r.PathValue("id"))
+	if t == nil {
+		writeErr(w, 404, "no such task")
+		return
+	}
+	var (
+		list []*db.ReportFeedback
+		err  error
+	)
+	if v := strings.TrimSpace(r.URL.Query().Get("snapshot_id")); v != "" {
+		snapID, perr := strconv.ParseInt(v, 10, 64)
+		if perr != nil || snapID <= 0 {
+			writeErr(w, 400, "invalid snapshot_id")
+			return
+		}
+		snap, gerr := s.m.pg.GetReportSnapshot(snapID)
+		if gerr != nil {
+			writeErr(w, 500, "cannot load snapshot")
+			return
+		}
+		if snap == nil || snap.TaskID != t.ID {
+			writeErr(w, 404, "no such snapshot for this task")
+			return
+		}
+		list, err = s.m.pg.ListReportFeedback(snapID)
+	} else {
+		list, err = s.m.pg.ListTaskReportFeedback(t.ID)
+	}
+	if err != nil {
+		writeErr(w, 500, "cannot load feedback")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"feedback": list})
 }
