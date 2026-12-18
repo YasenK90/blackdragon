@@ -37,6 +37,10 @@ type skillContent struct {
 	// prompt template bodies (already split on ===USER===). Empty → built-in.
 	reportLevelSys, reportLevelUser string
 	vulnSys, vulnUser               string
+	// raw holds the exact bytes of every file that parsed from disk, keyed by
+	// the skill-relative path the bundle records. A built-in fallback has no
+	// entry: there is no reviewed file to bind an approved change to.
+	raw map[string][]byte
 }
 
 // loadSkillContent resolves the report skeleton + prompts for a locale, reading

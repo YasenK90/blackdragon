@@ -49,7 +49,12 @@ func TestClaimHeartbeatRenewsThenCancelsOnTakeover(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
 	stop := startClaimHeartbeat(store, 20*time.Millisecond, "work#1", id, token, cancel)
-	defer stop()
+	heartbeatStopped := false
+	defer func() {
+		if !heartbeatStopped {
+			stop()
+		}
+	}()
 
 	// Renewal: an expired-looking heartbeat is refreshed by the next ticks.
 	expire()
@@ -70,15 +75,15 @@ func TestClaimHeartbeatRenewsThenCancelsOnTakeover(t *testing.T) {
 	if ctx.Err() != nil {
 		t.Fatalf("run cancelled while its claim was live: %v", context.Cause(ctx))
 	}
+	stop()
+	heartbeatStopped = true
 
-	// Takeover: expire the claim and reclaim it before the next heartbeat lands
-	// (retried, because a heartbeat may win the race and renew the claim first).
-	var reclaimed int64
-	for attempt := 0; attempt < 200 && reclaimed == 0; attempt++ {
-		expire()
-		if reclaimed, err = store.ResetRunningIntents(); err != nil {
-			t.Fatal(err)
-		}
+	// Takeover with the heartbeat stopped: otherwise a slow database lets a
+	// queued heartbeat renew the claim between expiry and reset every time.
+	expire()
+	reclaimed, err := store.ResetRunningIntents()
+	if err != nil {
+		t.Fatal(err)
 	}
 	if reclaimed != 1 {
 		t.Fatalf("could not take the claim over: reclaimed=%d", reclaimed)
@@ -88,6 +93,10 @@ func TestClaimHeartbeatRenewsThenCancelsOnTakeover(t *testing.T) {
 		t.Fatalf("re-claim: token=%q err=%v", other, err)
 	}
 
+	// The stale worker's next heartbeat now observes the lost claim and cancels
+	// its run with the named cause.
+	staleStop := startClaimHeartbeat(store, 20*time.Millisecond, "work#1", id, token, cancel)
+	defer staleStop()
 	select {
 	case <-ctx.Done():
 	case <-time.After(5 * time.Second):

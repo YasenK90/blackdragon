@@ -49,6 +49,14 @@ type Bundle struct {
 	ModelConfigID     string             `json:"model_config_id,omitempty"`
 	EvidenceDigest    string             `json:"evidence_digest,omitempty"`
 	OutputDigest      string             `json:"output_digest,omitempty"` // the written artifact, set after rendering
+	// AppliedProposalDigest and AppliedPresentationTargets record the one
+	// owner-approved reporting revision whose presentation-only changes shaped
+	// this generation, and exactly which frozen files it rewrote. Both are
+	// empty when the report rendered from baseline content, so a baseline digest
+	// is unchanged by this field's existence.
+	AppliedProposalDigest      string   `json:"applied_proposal_digest,omitempty"`
+	AppliedAssetBundleDigest   string   `json:"applied_asset_bundle_digest,omitempty"`
+	AppliedPresentationTargets []string `json:"applied_presentation_targets,omitempty"`
 }
 
 // Digest is the stable SHA-256 of the bundle: encoding/json emits object keys in
@@ -83,6 +91,8 @@ func (b *Bundle) CanonicalJSON() ([]byte, error) {
 	sort.Slice(c.FallbackDecisions, func(i, j int) bool { return c.FallbackDecisions[i].File < c.FallbackDecisions[j].File })
 	c.MemoryRevisionIDs = append([]int64(nil), c.MemoryRevisionIDs...)
 	sort.Slice(c.MemoryRevisionIDs, func(i, j int) bool { return c.MemoryRevisionIDs[i] < c.MemoryRevisionIDs[j] })
+	c.AppliedPresentationTargets = append([]string(nil), c.AppliedPresentationTargets...)
+	sort.Strings(c.AppliedPresentationTargets)
 	c.FindingIDs = append([]int64(nil), c.FindingIDs...)
 	return json.Marshal(&c)
 }
@@ -296,6 +306,10 @@ func loadSkillContentTracked(skillDir, locale string) (*skillContent, []Fallback
 		if body, err := os.ReadFile(path); err == nil {
 			if applyReportingFile(sc, f.kind, body) {
 				dec = FallbackDecision{File: rel, Source: "file", Digest: contentDigest(body)}
+				if sc.raw == nil {
+					sc.raw = map[string][]byte{}
+				}
+				sc.raw[rel] = body
 			} else {
 				dec.Reason = "unparseable"
 			}

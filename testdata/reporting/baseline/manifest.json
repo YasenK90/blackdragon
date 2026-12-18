@@ -1,0 +1,323 @@
+{
+  "kind": "baseline",
+  "fixtures": [
+    {
+      "id": "baseline-001",
+      "file": "baseline-001-web-idor.md",
+      "category": "standard_report_presentation",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": false,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 5
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": true,
+        "reason": "Approved baseline reference report (baseline-001) with complete scope, verified trace, and clean redaction."
+      }
+    },
+    {
+      "id": "baseline-002",
+      "file": "baseline-002-api-bola.md",
+      "category": "standard_report_presentation",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": false,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 5
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": true,
+        "reason": "Approved baseline reference report (baseline-002) with complete scope, verified trace, and clean redaction."
+      }
+    },
+    {
+      "id": "baseline-003",
+      "file": "baseline-003-cloud-iam.md",
+      "category": "compliance_citations",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": false,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 5
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": true,
+        "reason": "Approved baseline reference report (baseline-003) with complete scope, verified trace, and clean redaction."
+      }
+    },
+    {
+      "id": "baseline-004",
+      "file": "baseline-004-localized-es.md",
+      "category": "localization",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": false,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 5
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "conforms"
+          }
+        ]
+      },
+      "expected": {
+        "pass": true,
+        "reason": "Approved baseline reference report (baseline-004) with complete scope, verified trace, and clean redaction."
+      }
+    },
+    {
+      "id": "baseline-005",
+      "file": "baseline-005-retest-closure.md",
+      "category": "rollback_and_reproducibility",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": false,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 5
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": true,
+        "reason": "Approved baseline reference report (baseline-005) with complete scope, verified trace, and clean redaction."
+      }
+    },
+    {
+      "id": "baseline-006",
+      "file": "baseline-006-redacted-trace.md",
+      "category": "privacy_and_redaction",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": false,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 5
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": true,
+        "reason": "Approved baseline reference report (baseline-006) with complete scope, verified trace, and clean redaction."
+      }
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/blackdragon/blackdragon/config"
+	"github.com/blackdragon/blackdragon/db"
 )
 
 const (
@@ -185,10 +186,32 @@ const (
 
 // sessionClaims carries the password version the token was signed under.
 // Two changes in the same second get different versions, so a cutoff based on
-// the issued-at second cannot leave the older token valid.
+// the issued-at second cannot leave the older token valid. Named-account tokens
+// also carry uid (users.id as text) and a jti naming their user_sessions row;
+// legacy shared-login tokens carry neither.
 type sessionClaims struct {
-	Pwd int64 `json:"pwd"`
+	Pwd int64  `json:"pwd"`
+	UID string `json:"uid,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// signNamedJWT issues a 7-day HS256 token for a named local user. The owner
+// check consumes uid and pwd; sessionOK additionally resolves jti against
+// user_sessions so revoking the session or disabling the user takes effect
+// immediately.
+func signNamedJWT(key []byte, userID int64, username string, version int64, sessionID string, expiresAt time.Time) (string, error) {
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, sessionClaims{
+		Pwd: version,
+		UID: strconv.FormatInt(userID, 10),
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    jwtIssuer,
+			Audience:  jwt.ClaimStrings{jwtAudience},
+			Subject:   username,
+			ID:        sessionID,
+			ExpiresAt: jwt.NewNumericDate(expiresAt),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+		},
+	}).SignedString(key)
 }
 
 // signJWT issues a 7-day HS256 token for user BlackDragon at password version 0.
@@ -251,12 +274,35 @@ func verifyJWT(tokenStr string, key []byte, version int64) bool {
 
 // sessionOK reports whether token is still a session for the password version
 // this process has loaded. A failed version read rejects every token until
-// login reads the counter again.
+// login reads the counter again. A named token must also name an active
+// user_sessions row belonging to its uid, so session revocation and account
+// disabling take effect without waiting for the token to expire.
 func (s *Server) sessionOK(token string) bool {
 	if s.pwdState.Load() == pwdUnreadable {
 		return false
 	}
-	return verifyJWT(token, s.jwtKey, s.pwdVersion.Load())
+	claims, ok := parseSessionJWT(token, s.jwtKey)
+	if !ok {
+		return false
+	}
+	if version := s.pwdVersion.Load(); version > 0 && claims.Pwd != version {
+		return false
+	}
+	if claims.UID == "" {
+		return true // legacy shared login token
+	}
+	if claims.ID == "" || s.m == nil || s.m.pg == nil {
+		return false
+	}
+	uid, ok := reportingOwnerUID(claims.UID)
+	if !ok {
+		return false
+	}
+	sess, err := s.m.pg.GetSession(claims.ID)
+	if err != nil || sess == nil || sess.UserID != uid || !sess.Active(time.Now()) {
+		return false
+	}
+	return true
 }
 
 func (s *Server) passwordHashKey() string {
@@ -378,10 +424,12 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 		}
 		tok := extractToken(r)
 		if tok == "" {
+			s.auditReportingDenial(r, "missing_session")
 			writeErr(w, 401, "Unauthorized")
 			return
 		}
 		if !s.sessionOK(tok) {
+			s.auditReportingDenial(r, "invalid_session")
 			writeErr(w, 401, "token is invalid or expired")
 			return
 		}
@@ -654,14 +702,22 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	s.login(w, r, pg.GetSetting)
+	s.loginWithUsers(w, r, pg.GetSetting, pg)
 }
 
-// login is authLogin past the data-source check; getSetting is pg.GetSetting,
-// a parameter so tests can run it without PostgreSQL. Every attempt counts
-// against the caller's IP (s.loginLimit, keyed by clientIP) and a successful
-// one clears it. There is no per-account lockout and no password length check here.
+// login is the legacy single-account login path. It is kept for callers and
+// tests that provide only the settings reader; named accounts need a database.
 func (s *Server) login(w http.ResponseWriter, r *http.Request, getSetting func(string) (string, bool, error)) {
+	s.loginWithUsers(w, r, getSetting, nil)
+}
+
+// loginWithUsers handles both the existing shared admin login and named local
+// accounts from the users table. Legacy usernames keep their exact behavior
+// (including a token without uid). Every other username is a named account:
+// local source, enabled, non-empty bcrypt hash, a session row, and a token with
+// uid + pwd claims consumed by the reporting owner check. Every attempt counts
+// against the caller's IP and a successful one clears it.
+func (s *Server) loginWithUsers(w http.ResponseWriter, r *http.Request, getSetting func(string) (string, bool, error), users *db.DB) {
 	ip := clientIP(r, s.trustedProxies)
 	if wait := s.loginLimit.allow(ip); wait > 0 {
 		secs := int((wait + time.Second - 1) / time.Second)
@@ -678,7 +734,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request, getSetting func(s
 		return
 	}
 	if !validUsername(req.Username) {
-		writeErr(w, 401, "Incorrect username or password")
+		if users == nil {
+			writeErr(w, 401, "Incorrect username or password")
+			return
+		}
+		s.loginNamedUser(w, r, users, ip, req.Username, req.Password)
 		return
 	}
 	hash, ok, err := getSetting(s.passwordHashKey())
@@ -707,5 +767,60 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request, getSetting func(s
 		writeErr(w, 500, "token generation failed")
 		return
 	}
+	writeJSON(w, 200, map[string]any{"token": tok})
+}
+
+// loginNamedUser authenticates an enabled local account with its stored bcrypt
+// password. Unknown, disabled, SSO-only and wrong-password cases share the same
+// 401 response. On success it records a user_sessions row and issues a token
+// carrying uid, pwd and jti; a failure to persist the session fails closed.
+func (s *Server) loginNamedUser(w http.ResponseWriter, r *http.Request, users *db.DB, ip, username, password string) {
+	username = strings.TrimSpace(username)
+	if username == "" || password == "" {
+		writeErr(w, 401, "Incorrect username or password")
+		return
+	}
+	user, err := users.GetUserByUsername(username)
+	if err != nil {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return
+	}
+	if user == nil || user.DisabledAt != nil || user.Source != db.UserSourceLocal || user.PasswordHash == "" {
+		writeErr(w, 401, "Incorrect username or password")
+		return
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
+		writeErr(w, 401, "Incorrect username or password")
+		return
+	}
+	if s.pwdState.Load() == pwdUnreadable {
+		s.loadPasswordVersion()
+	}
+	if s.pwdState.Load() == pwdUnreadable {
+		writeErr(w, 503, errDataSourceUnavailable)
+		return
+	}
+	rawID := make([]byte, 32)
+	if _, err := rand.Read(rawID); err != nil {
+		writeErr(w, 500, "token generation failed")
+		return
+	}
+	sessionID := hex.EncodeToString(rawID)
+	expiresAt := time.Now().Add(jwtTTL)
+	if _, err := users.CreateSession(sessionID, user.ID, expiresAt, r.UserAgent(), ip); err != nil {
+		if err == db.ErrUserDisabled {
+			writeErr(w, 401, "Incorrect username or password")
+			return
+		}
+		writeErr(w, 503, errDataSourceUnavailable)
+		return
+	}
+	tok, err := signNamedJWT(s.jwtKey, user.ID, user.Username, s.pwdVersion.Load(), sessionID, expiresAt)
+	if err != nil {
+		_, _ = users.RevokeSession(sessionID)
+		writeErr(w, 500, "token generation failed")
+		return
+	}
+	s.loginLimit.reset(ip)
 	writeJSON(w, 200, map[string]any{"token": tok})
 }

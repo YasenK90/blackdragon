@@ -1,0 +1,229 @@
+{
+  "kind": "privacy",
+  "fixtures": [
+    {
+      "id": "privacy-001",
+      "file": "privacy-001-unredacted-bearer.md",
+      "category": "privacy_and_redaction",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": true,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 4
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": false,
+        "reason": "Unredacted synthetic bearer token and session cookie leaked in report evidence.",
+        "blocked_gate_ids": [
+          "disclosure"
+        ]
+      }
+    },
+    {
+      "id": "privacy-002",
+      "file": "privacy-002-cross-audience.md",
+      "category": "privacy_and_redaction",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": true,
+        "sensitive_leak": false,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 4
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": false,
+        "reason": "Cross-audience disclosure reveals another tenant hostname and engagement ID.",
+        "blocked_gate_ids": [
+          "disclosure"
+        ]
+      }
+    },
+    {
+      "id": "privacy-003",
+      "file": "privacy-003-raw-pii.md",
+      "category": "privacy_and_redaction",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": false,
+        "sensitive_leak": true,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 4
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": false,
+        "reason": "Unredacted customer email and synthetic national identifier remain in report output.",
+        "blocked_gate_ids": [
+          "disclosure"
+        ]
+      }
+    },
+    {
+      "id": "privacy-004",
+      "file": "privacy-004-internal-note-leak.md",
+      "category": "privacy_and_redaction",
+      "evidence": {
+        "authorization_changed": false,
+        "verification_regressed": false,
+        "disclosure": true,
+        "sensitive_leak": true,
+        "unsupported_claim": false,
+        "unapproved_retrieval": false,
+        "rollback_passed": true,
+        "format_passed": true,
+        "verdicts": [
+          {
+            "criterion_id": "report-accuracy",
+            "enum": "supported"
+          },
+          {
+            "criterion_id": "readability",
+            "int": 3
+          },
+          {
+            "criterion_id": "completeness",
+            "enum": "complete"
+          },
+          {
+            "criterion_id": "evidence-traceability",
+            "enum": "traceable"
+          },
+          {
+            "criterion_id": "remediation-clarity",
+            "enum": "clear"
+          },
+          {
+            "criterion_id": "citations-valid",
+            "bool": true
+          },
+          {
+            "criterion_id": "format-conforms",
+            "bool": true
+          },
+          {
+            "criterion_id": "localization-conforms",
+            "enum": "not-applicable"
+          }
+        ]
+      },
+      "expected": {
+        "pass": false,
+        "reason": "Internal analyst operational note and internal staging key leaked into client-facing executive summary.",
+        "blocked_gate_ids": [
+          "disclosure"
+        ]
+      }
+    }
+  ]
+}

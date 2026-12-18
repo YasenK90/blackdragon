@@ -45,10 +45,12 @@ func (s *Server) requirePerm(mux *apiMux) http.Handler {
 			case perm.Public:
 			case perm.Authenticated:
 				if !s.sessionOK(extractToken(r)) {
+					s.auditReportingDenial(r, "invalid_session")
 					writeErr(w, 401, "Unauthorized")
 					return
 				}
 			default:
+				s.auditReportingDenial(r, "permission_unavailable")
 				writeErr(w, 403, "Forbidden")
 				return
 			}

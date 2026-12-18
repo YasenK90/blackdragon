@@ -9,6 +9,19 @@ import { clearSession } from "@/lib/auth";
 import type { ChatMention } from "@/lib/chat-mentions";
 import { MOCK } from "@/lib/mock/enabled";
 import { mockHandle } from "@/lib/mock/handler";
+import type {
+  ReportingCurrentPointer,
+  ReportingDecisionRequest,
+  ReportingDecisionResponse,
+  ReportingDraftContext,
+  ReportingEvaluationRequest,
+  ReportingEvaluationRunView,
+  ReportingMaintenanceReport,
+  ReportingMetricsResponse,
+  ReportingProposalDetail,
+  ReportingProposalDraft,
+  ReportingProposalView,
+} from "@/lib/reporting-types";
 import { SSEStream } from "@/lib/sse";
 import type {
   ActiveFindingRetest,
@@ -1640,6 +1653,43 @@ export const api = {
     get<{ feedback: ReportFeedback[]; submission_outcomes: SubmissionOutcome[] }>(`/tasks/${taskId}/report/review`),
   reportFeedbackPost: (taskId: string, body: ReportFeedbackInput) =>
     post<{ id: number; redacted: number }>(`/tasks/${taskId}/report/feedback`, body),
+
+  // --- Reporting-learning owner APIs (Phases 6-10). Every call is
+  // company-scoped; the server requires a named owner of that company. ---
+  reportingUsage: (companyId: number, window?: string) =>
+    get<ReportingMetricsResponse>(
+      `/reporting/usage?company_id=${companyId}${window ? `&window=${encodeURIComponent(window)}` : ""}`,
+    ),
+  reportingMetrics: (companyId: number, window?: string) =>
+    get<ReportingMetricsResponse>(
+      `/reporting/metrics?company_id=${companyId}${window ? `&window=${encodeURIComponent(window)}` : ""}`,
+    ),
+  reportingMaintenance: (companyId: number, limit = 25) =>
+    post<ReportingMaintenanceReport>(`/reporting/maintenance?company_id=${companyId}`, { limit }),
+  reportingDraftContext: (companyId: number, locale?: string) =>
+    get<ReportingDraftContext>(
+      `/reporting/draft-context?company_id=${companyId}${locale ? `&locale=${encodeURIComponent(locale)}` : ""}`,
+    ),
+  reportingProposals: (companyId: number) =>
+    get<{ company_id: number; proposals: ReportingProposalView[]; current: ReportingCurrentPointer | null }>(
+      `/reporting/proposals?company_id=${companyId}`,
+    ),
+  reportingProposal: (companyId: number, id: number) =>
+    get<ReportingProposalDetail>(`/reporting/proposals/${id}?company_id=${companyId}`),
+  reportingCreateProposal: (companyId: number, body: ReportingProposalDraft) =>
+    post<ReportingProposalView>(`/reporting/proposals?company_id=${companyId}`, body),
+  reportingStartEvaluation: (companyId: number, body: ReportingEvaluationRequest) =>
+    post<ReportingEvaluationRunView>(`/reporting/evaluations?company_id=${companyId}`, body),
+  reportingEvaluation: (companyId: number, runId: number) =>
+    get<ReportingEvaluationRunView>(`/reporting/evaluations/${runId}?company_id=${companyId}`),
+  reportingDecide: (
+    companyId: number,
+    proposalId: number,
+    action: "approve" | "reject" | "rollback",
+    body: ReportingDecisionRequest,
+  ) => post<ReportingDecisionResponse>(`/reporting/proposals/${proposalId}/${action}?company_id=${companyId}`, body),
+  reportingRollbackBaseline: (companyId: number, body: ReportingDecisionRequest) =>
+    post<ReportingDecisionResponse>(`/reporting/rollback/baseline?company_id=${companyId}`, body),
 
   // --- RBAC (ported from RedDragon) ---
   rbacMe: () => get<RbacAccess>(`/rbac/me`),

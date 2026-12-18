@@ -6,6 +6,8 @@ package server
 // rendered. Nothing here changes report content.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log"
 	"strings"
@@ -77,10 +79,32 @@ func snapshotStoreAbsent(store reportSnapshotStore) bool {
 // because at that point the artifact is already on disk. In "off" mode (the
 // default) nothing is written.
 func saveReportSnapshot(store reportSnapshotStore, rep *db.Report, taskID string, b *report.Bundle) {
-	if !reportLearningRecordsSnapshot(reportLearningMode()) {
-		return
-	}
-	if err := recordReportSnapshot(store, rep, taskID, b, BuildVersion); err != nil {
+	if _, err := saveReportSnapshotWithIntegrity(store, rep, taskID, b); err != nil {
 		log.Printf("[report] snapshot for task %s not recorded: %v", taskID, err)
 	}
+}
+
+// saveReportSnapshotWithIntegrity records the snapshot and reports the
+// snapshot_integrity metric value: ok, missing (write failed), mismatch
+// (canonical bytes disagree with the digest) or unavailable (not applicable).
+func saveReportSnapshotWithIntegrity(store reportSnapshotStore, rep *db.Report, taskID string, b *report.Bundle) (string, error) {
+	if !reportLearningRecordsSnapshot(reportLearningMode()) {
+		return db.ReportingSnapshotIntegrityUnavailable, nil
+	}
+	if b == nil || snapshotStoreAbsent(store) {
+		return db.ReportingSnapshotIntegrityUnavailable, nil
+	}
+	raw, err := b.CanonicalJSON()
+	if err != nil {
+		return db.ReportingSnapshotIntegrityMismatch, err
+	}
+	digest := b.Digest()
+	sum := sha256.Sum256(raw)
+	if hex.EncodeToString(sum[:]) != digest {
+		return db.ReportingSnapshotIntegrityMismatch, errors.New("snapshot canonical bytes do not hash to the bundle digest")
+	}
+	if err := recordReportSnapshot(store, rep, taskID, b, BuildVersion); err != nil {
+		return db.ReportingSnapshotIntegrityMissing, err
+	}
+	return db.ReportingSnapshotIntegrityOK, nil
 }

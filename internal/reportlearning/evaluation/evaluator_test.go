@@ -155,3 +155,29 @@ func TestValidateRejectsEnumOutsideSet(t *testing.T) {
 		t.Fatalf("accepted %d verdicts alongside an error; want nil", len(got))
 	}
 }
+
+func TestValidateRejectsDuplicateRubricID(t *testing.T) {
+	r := fixtureRubric()
+	r.Criteria = append(r.Criteria, r.Criteria[0])
+	if got, err := ValidateVerdicts(r, completeVerdicts()); err == nil || got != nil {
+		t.Fatalf("one verdict satisfied duplicate criteria: %v, %v", got, err)
+	}
+}
+
+func TestValidateReadabilityRange(t *testing.T) {
+	c, ok := DefaultRubric.Criterion("readability")
+	if !ok {
+		t.Fatal("missing readability criterion")
+	}
+	r := Rubric{Revision: DefaultRubric.Revision, Criteria: []Criterion{c}}
+	for _, n := range []int{-1, 0, 1, 3, 5, 6, 999} {
+		got, err := ValidateVerdicts(r, []Verdict{{CriterionID: c.ID, Int: intPtr(n)}})
+		if n >= 1 && n <= 5 {
+			if err != nil || len(got) != 1 {
+				t.Errorf("score %d: %v, %v", n, got, err)
+			}
+		} else if !errors.Is(err, ErrCriterionType) || got != nil {
+			t.Errorf("accepted score %d: %v, %v", n, got, err)
+		}
+	}
+}

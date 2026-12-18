@@ -91,6 +91,17 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 	taskDesc := t.Description
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format"))) // ""/docx | md
 	go func() {
+		startedAt := time.Now()
+		mode := reportLearningMode()
+		failureRecorded := false
+		recordFailure := func(stage, code string, renderingError bool) {
+			if failureRecorded {
+				return
+			}
+			failureRecorded = true
+			s.recordReportingGenerationFailure(s.ctx, t, taskID, format,
+				reportingMetricLocale(in), mode, stage, code, renderingError, startedAt)
+		}
 		// A panic in the builder must not leave the job stuck in "generating" forever.
 		defer func() {
 			if rec := recover(); rec != nil {
@@ -98,10 +109,14 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 				job.Status = "failed"
 				job.Error = fmt.Sprintf("report generation panic: %v", rec)
 				s.reportMu.Unlock()
+				recordFailure("panic", "panic", true)
 			}
 		}()
 		var outPath string
 		var err error
+		var recordReportingUsage func()
+		var guidanceOutcome string
+		gateBlocked := false
 		// skillInputs says whether this format consumed the resolved reporting
 		// files. SARIF is built from findings alone, so recording template
 		// digests for it would claim inputs it never read.
@@ -121,13 +136,22 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 			for _, r := range rows {
 				rf = append(rf, verify.ReportableFinding{ID: r.ID, Severity: r.Severity, Status: r.Status, HasReproduce: r.HasReproduce, Provisional: r.Provisional})
 			}
-			return verify.CheckReportable(rf)
+			if gerr := verify.CheckReportable(rf); gerr != nil {
+				gateBlocked = true
+				return gerr
+			}
+			return nil
 		}
 		if skillInputs {
 			// Freeze this generation's reporting inputs before any rendering
 			// starts: a mid-job edit applies to the next job, and the snapshot
 			// identifies exactly the content that was rendered from.
 			report.ResolveGenInput(in)
+			// Phase 7: consume owner-approved presentation-only guidance, if the
+			// mode allows it and every check passes. Called after the freeze and
+			// before rendering; a failure leaves baseline content in place, and the
+			// returned func appends the one usage event once the artifact exists.
+			recordReportingUsage = s.applyReportingGenerationGuidanceTracked(s.ctx, t, in, format, &guidanceOutcome)
 		}
 		if format == "md" || format == "markdown" {
 			outPath, err = report.GenerateMarkdownFile(s.ctx, s.m.pg, in, filepath.Join(s.m.dir, "reports"), taskID, gate)
@@ -139,6 +163,7 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 				job.Status = "failed"
 				job.Error = ger.Error()
 				s.reportMu.Unlock()
+				recordFailure("gate", "gate_blocked", false)
 				return
 			}
 			sv := make([]report.SARIFFinding, 0, len(in.Findings))
@@ -161,6 +186,11 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 			job.Status = "failed"
 			job.Error = err.Error()
 			s.reportMu.Unlock()
+			stage, code, renderingError := "rendering", "render_failed", true
+			if gateBlocked {
+				stage, code, renderingError = "gate", "gate_blocked", false
+			}
+			recordFailure(stage, code, renderingError)
 			return
 		}
 		job.Status = "done"
@@ -176,14 +206,40 @@ func (s *Server) generateReport(w http.ResponseWriter, r *http.Request) {
 		// Record WHICH inputs produced this report. Runs after the artifact and
 		// the report row; a failure here is logged and never fails the job.
 		var rep *db.Report
+		var reportID *int64
 		if addErr == nil {
 			rep = &db.Report{ID: repID}
+			id := repID
+			reportID = &id
 		} else {
+			s.noteReportingAccountingError("report_row")
 			log.Printf("[report] task %s generated but not added to the report list: %v", taskID, addErr)
 		}
+		snapshotIntegrity := db.ReportingSnapshotIntegrityUnavailable
 		if skillInputs {
-			saveReportSnapshot(s.m.pg, rep, taskID, in.Bundle)
+			var snapErr error
+			snapshotIntegrity, snapErr = saveReportSnapshotWithIntegrity(s.m.pg, rep, taskID, in.Bundle)
+			if snapErr != nil {
+				s.noteReportingAccountingError("snapshot")
+				log.Printf("[report] snapshot not recorded: %v", snapErr)
+			}
 		}
+		// Accounting describes a produced deliverable, so the one usage event is
+		// appended only after the artifact (and its report row) exists. It is
+		// best-effort: a failure is logged by the recorder and never fails the job.
+		failureRecorded = true
+		if recordReportingUsage != nil {
+			recordReportingUsage()
+		}
+		// Phase 10: hash the final artifact and append the immutable generation
+		// manifest plus delivered metric event. Also best-effort; failures bump
+		// the independent accounting error counter instead of the job.
+		s.finishReportingGeneration(s.ctx, reportingGenerationSuccess{
+			Task: t, TaskID: taskID, Format: format, Mode: mode,
+			UsageOutcome: guidanceOutcome, Input: in, OutputPath: outPath,
+			ReportID: reportID, PersistenceFailed: addErr != nil,
+			SnapshotIntegrity: snapshotIntegrity, StartedAt: startedAt,
+		})
 	}()
 	writeJSON(w, 202, snap)
 }

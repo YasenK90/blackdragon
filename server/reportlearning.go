@@ -1,18 +1,20 @@
 package server
 
-// Reporting-learning mode switch (Phase 1). One mode, read per generation, so a
-// change takes effect for the next report without a restart — the same contract
-// as rsiLessonsMode.
+// Reporting-learning mode switch. One mode, read per generation, so a change
+// takes effect for the next report without a restart — the same contract as
+// rsiLessonsMode.
 //
 //	off (default)  existing reporting behavior; nothing recorded or changed
-//	observe        record the input snapshot; deliverable unchanged
-//	shadow         record the snapshot; proposals would be evaluated separately
-//	approved       record the snapshot; owner-approved guidance may apply
+//	observe        record the input snapshot and one usage event; deliverable unchanged
+//	shadow         record the snapshot, verify an approved revision exactly as it
+//	               would be applied, and record the verdict; deliverable unchanged
+//	approved       record the snapshot; owner-approved presentation-only guidance
+//	               may shape the report (reporting_generation.go)
 //
-// Phases 0-1 implement recording only. No mode in this binary consumes learned
-// guidance: "shadow" and "approved" currently behave exactly like "observe" for
-// the deliverable. Unknown values are off, so a future mode name this binary
-// does not understand can never enable learning.
+// Unknown values are off, so a future mode name this binary does not understand
+// can never enable learning. Even in "approved", consumption is gated by the
+// company's current approved revision and every failing check falls back to
+// baseline; no mode can auto-adopt a proposal.
 
 import (
 	"os"
@@ -39,10 +41,10 @@ func reportLearningModeFor(raw string) string {
 }
 
 // reportLearningRecordsSnapshot reports whether this mode records the generation
-// snapshot. Recording is the only learning behavior Phases 0-1 implement, so
-// every known non-off mode records and nothing else changes. An unrecognized
-// mode is off — it must never record, which is why this re-parses rather than
-// trusting a non-"off" string.
+// snapshot. Every known non-off mode records; whether the deliverable may consume
+// approved guidance is a separate, narrower check in reporting_generation.go.
+// An unrecognized mode is off — it must never record, which is why this
+// re-parses rather than trusting a non-"off" string.
 func reportLearningRecordsSnapshot(mode string) bool {
 	return reportLearningModeFor(mode) != "off"
 }

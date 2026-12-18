@@ -79,15 +79,26 @@ func TestUsersMigrationFreshInstall(t *testing.T) {
 // the setting, which stays as it was. A rerun leaves an existing ARTEX row (in
 // any letter case) unchanged.
 func TestUsersMigrationUpgradeKeepsPasswordInSetting(t *testing.T) {
-	dsn, d := openScratch(t, "users_upgrade")
-	// Simulate a database from before 0029 that already has a password.
-	if _, err := d.Exec(`DROP TABLE user_sessions, user_identities, users`); err != nil {
-		t.Fatal(err)
+	dsn := scratchDSN(t, "users_upgrade")
+	// Start from the committed schema immediately before 0029 so later
+	// migrations (RBAC, reporting owners) can reference users without this test
+	// having to drop tables those migrations already depend on.
+	d, err := openWithMigrations(dsn, reportingMigrationsThrough(t, "0028_proxy_pool.sql"))
+	if err != nil {
+		SkipPGUnavailable(t, err)
 	}
 	const hash = "$2a$10$abcdefghijklmnopqrstuuJ0123456789abcdefghijklmnopqrstu"
 	if err := d.SetSetting("auth.password_hash", hash); err != nil {
 		t.Fatal(err)
 	}
+	if err := d.Close(); err != nil {
+		t.Fatalf("close pre-0029 db: %v", err)
+	}
+	d, err = Open(dsn)
+	if err != nil {
+		t.Fatalf("upgrade from pre-0029 schema: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
 	d = rerunUsersMigration(t, d, dsn)
 	if u := mustBreakGlass(t, d); u.PasswordHash != "" {
 		t.Fatalf("password_hash = %q, want none: the hash stays in the setting", u.PasswordHash)
@@ -105,7 +116,9 @@ func TestUsersMigrationUpgradeKeepsPasswordInSetting(t *testing.T) {
 		t.Fatalf("users after rerun = %d, want 1", n)
 	}
 	u := mustBreakGlass(t, d)
-	if u.Username != "artex" || u.PasswordHash != "kept" {
+	// Re-running the full migration chain reapplies 0037's rebrand; the seeded
+	// row is not duplicated or overwritten with a fresh hash.
+	if u.Username != "BlackDragon" || u.PasswordHash != "kept" {
 		t.Fatalf("rerun changed the existing user: %+v", u)
 	}
 }

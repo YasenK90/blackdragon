@@ -87,13 +87,16 @@ type CriterionResultRow struct {
 // EvaluationComparisonRow is one criterion's paired comparison of a baseline and
 // a candidate evaluation, with the operational counters for that pair.
 type EvaluationComparisonRow struct {
-	CriterionID         string
-	BaselinePassed      int
-	CandidatePassed     int
-	CasesTotal          int
-	RenderingErrors     int
-	FallbackCount       int
-	PersistenceFailures int
+	CriterionID           string
+	BaselinePassed        int
+	CandidatePassed       int
+	CasesTotal            int
+	RenderingErrors       int
+	FallbackCount         int
+	PersistenceFailures   int
+	EvaluationInputID     string
+	BaselineOutputDigest  string
+	CandidateOutputDigest string
 }
 
 // validEvaluationDigest matches the migration's CHECK: 64 lowercase hex digits.
@@ -310,6 +313,15 @@ func validateComparisonRow(row EvaluationComparisonRow) error {
 		row.RenderingErrors < 0 || row.FallbackCount < 0 || row.PersistenceFailures < 0 {
 		return fmt.Errorf("reporting evaluation: comparison criterion %q has a negative counter", row.CriterionID)
 	}
+	if row.BaselinePassed > row.CasesTotal || row.CandidatePassed > row.CasesTotal {
+		return fmt.Errorf("reporting evaluation: comparison criterion %q passed count exceeds total", row.CriterionID)
+	}
+	if row.EvaluationInputID != "" || row.BaselineOutputDigest != "" || row.CandidateOutputDigest != "" {
+		if !validEvaluationDigest(row.EvaluationInputID) ||
+			!validEvaluationDigest(row.BaselineOutputDigest) || !validEvaluationDigest(row.CandidateOutputDigest) {
+			return fmt.Errorf("reporting evaluation: comparison criterion %q has incomplete pairing digests", row.CriterionID)
+		}
+	}
 	return nil
 }
 
@@ -329,6 +341,15 @@ func (d *DB) SaveComparison(ctx context.Context, baselineID, candidateID int64, 
 			return err
 		}
 	}
+	pairing := rows[0]
+	paired := pairing.EvaluationInputID != "" || pairing.BaselineOutputDigest != "" || pairing.CandidateOutputDigest != ""
+	for _, row := range rows[1:] {
+		if row.EvaluationInputID != pairing.EvaluationInputID ||
+			row.BaselineOutputDigest != pairing.BaselineOutputDigest ||
+			row.CandidateOutputDigest != pairing.CandidateOutputDigest {
+			return fmt.Errorf("reporting evaluation: comparison rows disagree on pairing identity")
+		}
+	}
 
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
@@ -336,22 +357,45 @@ func (d *DB) SaveComparison(ctx context.Context, baselineID, candidateID int64, 
 	}
 	defer tx.Rollback() //nolint:errcheck // nothing to do if the commit succeeded
 
+	// IDs come from callers. Verify the persisted pair inside the write transaction.
+	var matched int
+	if paired {
+		err = tx.QueryRowContext(ctx, `SELECT 1 FROM reporting_evaluations b
+ JOIN reporting_evaluations c ON c.company_id=b.company_id AND c.rubric_revision=b.rubric_revision
+ JOIN reporting_evaluation_runs r ON r.company_id=b.company_id
+   AND r.baseline_evaluation_id=b.id AND r.candidate_evaluation_id=c.id
+ WHERE b.id=$1 AND c.id=$2 AND b.id<>c.id
+   AND r.evaluation_input_id=$3 AND r.baseline_output_digest=$4 AND r.candidate_output_digest=$5
+   AND b.content_digest=$4 AND c.content_digest=$5
+ FOR SHARE OF b,c`, baselineID, candidateID, pairing.EvaluationInputID,
+			pairing.BaselineOutputDigest, pairing.CandidateOutputDigest).Scan(&matched)
+	} else {
+		err = tx.QueryRowContext(ctx, `SELECT 1 FROM reporting_evaluations b
+ JOIN reporting_evaluations c ON c.company_id=b.company_id
+ AND c.content_digest=b.content_digest AND c.rubric_revision=b.rubric_revision
+ WHERE b.id=$1 AND c.id=$2 AND b.id<>c.id FOR SHARE OF b,c`, baselineID, candidateID).Scan(&matched)
+	}
+	if err != nil {
+		return fmt.Errorf("reporting evaluation: incompatible comparison pair: %w", err)
+	}
+
 	var sb strings.Builder
 	sb.WriteString(`INSERT INTO reporting_evaluation_comparisons
 		(baseline_evaluation_id, candidate_evaluation_id, criterion_id, baseline_passed,
-		 candidate_passed, cases_total, rendering_errors, fallback_count, persistence_failures)
+		 candidate_passed, cases_total, rendering_errors, fallback_count, persistence_failures,
+		 evaluation_input_id, baseline_output_digest, candidate_output_digest)
 		VALUES `)
-	args := make([]any, 0, len(rows)*9)
+	args := make([]any, 0, len(rows)*12)
 	for i, row := range rows {
 		if i > 0 {
 			sb.WriteString(", ")
 		}
-		base := i * 9
-		fmt.Fprintf(&sb, "($%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d)",
-			base+1, base+2, base+3, base+4, base+5, base+6, base+7, base+8, base+9)
+		base := i * 12
+		fmt.Fprintf(&sb, "($%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d, $%d)",
+			base+1, base+2, base+3, base+4, base+5, base+6, base+7, base+8, base+9, base+10, base+11, base+12)
 		args = append(args, baselineID, candidateID, row.CriterionID, row.BaselinePassed,
 			row.CandidatePassed, row.CasesTotal, row.RenderingErrors, row.FallbackCount,
-			row.PersistenceFailures)
+			row.PersistenceFailures, row.EvaluationInputID, row.BaselineOutputDigest, row.CandidateOutputDigest)
 	}
 	if _, err := tx.ExecContext(ctx, sb.String(), args...); err != nil {
 		return fmt.Errorf("reporting evaluation: save comparison: %w", err)
@@ -360,4 +404,34 @@ func (d *DB) SaveComparison(ctx context.Context, baselineID, candidateID int64, 
 		return err
 	}
 	return nil
+}
+
+// ListEvaluationComparisonRows returns the persisted paired rows for one
+// baseline/candidate pair in criterion order, including explicit pairing
+// metadata for Phase 8 runs.
+func (d *DB) ListEvaluationComparisonRows(ctx context.Context, baselineID, candidateID int64) ([]EvaluationComparisonRow, error) {
+	if d == nil || baselineID <= 0 || candidateID <= 0 {
+		return nil, fmt.Errorf("reporting evaluation: comparison ids must be positive")
+	}
+	rows, err := d.QueryContext(ctx, `SELECT criterion_id, baseline_passed, candidate_passed,
+		cases_total, rendering_errors, fallback_count, persistence_failures,
+		evaluation_input_id, baseline_output_digest, candidate_output_digest
+		FROM reporting_evaluation_comparisons
+		WHERE baseline_evaluation_id=$1 AND candidate_evaluation_id=$2
+		ORDER BY criterion_id`, baselineID, candidateID)
+	if err != nil {
+		return nil, fmt.Errorf("reporting evaluation: list comparisons: %w", err)
+	}
+	defer rows.Close()
+	out := []EvaluationComparisonRow{}
+	for rows.Next() {
+		var r EvaluationComparisonRow
+		if err := rows.Scan(&r.CriterionID, &r.BaselinePassed, &r.CandidatePassed,
+			&r.CasesTotal, &r.RenderingErrors, &r.FallbackCount, &r.PersistenceFailures,
+			&r.EvaluationInputID, &r.BaselineOutputDigest, &r.CandidateOutputDigest); err != nil {
+			return nil, fmt.Errorf("reporting evaluation: scan comparison: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }

@@ -153,6 +153,16 @@ func permissionForRequest(method, path string) string {
 		}
 	}
 
+	// Reporting proposals, owner decisions and usage monitoring. RBAC here is
+	// only the coarse module gate; each handler's explicit reporting_owners
+	// check is the real authority and is independent of rbac.enforce.
+	if strings.HasPrefix(p, "/reporting/") {
+		if m == http.MethodGet {
+			return "report:read"
+		}
+		return "report:write"
+	}
+
 	if strings.HasPrefix(p, "/report") || strings.HasPrefix(p, "/reports") || strings.HasPrefix(p, "/report-settings") ||
 		strings.HasPrefix(p, "/report-templates") || strings.HasPrefix(p, "/report-assets") {
 		switch m {
@@ -354,6 +364,7 @@ func (s *Server) rbacEnforce(next http.Handler) http.Handler {
 		userID, _ := strconv.ParseInt(uid, 10, 64)
 		acc, err := s.m.pg.ResolveRBACAccess(userID)
 		if err != nil || acc == nil || !acc.User.Enabled {
+			s.auditReportingDenial(r, "session_invalid")
 			writeErr(w, 401, "session is no longer valid — sign in again")
 			return
 		}
@@ -362,6 +373,7 @@ func (s *Server) rbacEnforce(next http.Handler) http.Handler {
 			return
 		}
 		if hostExecRequest(r.Method, r.URL.Path) {
+			s.auditReportingDenial(r, "admin_role_required")
 			writeErr(w, 403, "host-execution surfaces are restricted to the administrator")
 			return
 		}
@@ -370,6 +382,7 @@ func (s *Server) rbacEnforce(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		s.auditReportingDenial(r, "missing_permission")
 		writeErr(w, 403, "missing permission: "+perm)
 	})
 }

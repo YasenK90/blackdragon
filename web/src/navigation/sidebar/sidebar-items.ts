@@ -88,6 +88,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "sync", title: t("Asset Sync"), url: "/function/sync", icon: FolderSync },
       { id: "workspace", title: t("Workspace"), url: "/function/workspace", icon: FolderOpen },
       { id: "reports", title: t("Reports"), url: "/function/reports", icon: FileText },
+      { id: "reporting", title: t("Reporting learning"), url: "/function/reporting", icon: ClipboardList },
     ],
   },
   {

@@ -8,8 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { t } from "@/i18n";
-import { api } from "@/lib/api";
 import type { AuditLog, RbacAccess, RbacRole } from "@/lib/api";
+import { api } from "@/lib/api";
 
 // Role and audit view (ported from RedDragon). Identity itself is managed by
 // OG's account system; this page shows the role catalog and the platform audit
@@ -21,13 +21,9 @@ export default function RbacPage() {
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
-        const [meRes, rolesRes, logsRes] = await Promise.all([
-          api.rbacMe(),
-          api.rbacRoles(),
-          api.auditLogs(50),
-        ]);
+        const [meRes, rolesRes, logsRes] = await Promise.all([api.rbacMe(), api.rbacRoles(), api.auditLogs(50)]);
         setMe(meRes);
         setRoles(rolesRes.roles ?? []);
         setLogs(logsRes.logs ?? []);
@@ -44,9 +40,7 @@ export default function RbacPage() {
       <Card>
         <CardHeader>
           <CardTitle>{t("Access")}</CardTitle>
-          <CardDescription>
-            {t("Your roles and the platform role catalog.")}
-          </CardDescription>
+          <CardDescription>{t("Your roles and the platform role catalog.")}</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -101,9 +95,7 @@ export default function RbacPage() {
                     <td className="py-2">{log.category}</td>
                     <td className="py-2">{log.action}</td>
                     <td className="py-2">
-                      <Badge variant={log.result === "success" ? "default" : "destructive"}>
-                        {log.result}
-                      </Badge>
+                      <Badge variant={log.result === "success" ? "default" : "destructive"}>{log.result}</Badge>
                     </td>
                     <td className="text-muted-foreground py-2">{log.message}</td>
                   </tr>

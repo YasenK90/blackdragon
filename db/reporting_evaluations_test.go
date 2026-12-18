@@ -126,7 +126,7 @@ func evaluationDownStatements(t *testing.T) []string {
 
 func TestEvaluationMigrationUpAndDown(t *testing.T) {
 	dsn := scratchDSN(t, "reporting_evaluations_0042")
-	d, err := Open(dsn)
+	d, err := openWithMigrations(dsn, reportingMigrationsThrough(t, evaluationMigration0042))
 	if err != nil {
 		SkipPGUnavailable(t, err)
 	}
@@ -169,7 +169,7 @@ func TestEvaluationMigrationUpAndDown(t *testing.T) {
 	if err := d.Close(); err != nil {
 		t.Fatalf("close scratch db: %v", err)
 	}
-	d, err = Open(dsn)
+	d, err = openWithMigrations(dsn, reportingMigrationsThrough(t, evaluationMigration0042))
 	if err != nil {
 		t.Fatalf("reopen scratch db: %v", err)
 	}
@@ -357,7 +357,7 @@ func TestEvaluationDeleteCascades(t *testing.T) {
 	company := newEvaluationCompany(t, d)
 	ctx := context.Background()
 	baselineID, _ := saveEvaluationForTest(t, d, company, t.Name()+"-baseline", "rubric-v1")
-	candidateID, _ := saveEvaluationForTest(t, d, company, t.Name()+"-candidate", "rubric-v1")
+	candidateID, _ := saveEvaluationForTest(t, d, company, t.Name()+"-baseline", "rubric-v1")
 
 	if err := d.SaveCriterionResults(ctx, baselineID, []CriterionResultRow{{
 		CriterionID: "accuracy",
@@ -414,6 +414,9 @@ func TestEvaluationHasNoActivationColumn(t *testing.T) {
 		"reporting_evaluations": {
 			"company_id", "content_digest", "rubric_revision", "subject_identity",
 			"reviewer_identity", "calibration", "status", "created_at", "id",
+			// Phase 6 adds the nullable, immutable gate-evidence document; it is
+			// evidence, not an activation column.
+			"gate_evidence",
 		},
 		"reporting_evaluation_results": {
 			"id", "evaluation_id", "criterion_id", "cases_total", "cases_passed",
@@ -423,6 +426,8 @@ func TestEvaluationHasNoActivationColumn(t *testing.T) {
 			"id", "baseline_evaluation_id", "candidate_evaluation_id", "criterion_id",
 			"baseline_passed", "candidate_passed", "cases_total", "rendering_errors",
 			"fallback_count", "persistence_failures", "created_at",
+			// Phase 8 additive explicit pairing metadata.
+			"evaluation_input_id", "baseline_output_digest", "candidate_output_digest",
 		},
 	}
 	// Any of these in a column name would imply activation or a stored pointer.
@@ -463,6 +468,20 @@ func TestEvaluationHasNoActivationColumn(t *testing.T) {
 		sort.Strings(wantSorted)
 		if strings.Join(got, ",") != strings.Join(wantSorted, ",") {
 			t.Fatalf("table %s columns = %v, want %v", table, got, wantSorted)
+		}
+	}
+}
+
+func TestEvaluationComparisonRequiresMatchingStoredPair(t *testing.T) {
+	d := openEvaluationDB(t)
+	company := newEvaluationCompany(t, d)
+	baseline, _ := saveEvaluationForTest(t, d, company, "same", "v1")
+	other, _ := saveEvaluationForTest(t, d, newEvaluationCompany(t, d), "same", "v1")
+	changed, _ := saveEvaluationForTest(t, d, company, "other", "v1")
+	revised, _ := saveEvaluationForTest(t, d, company, "same", "v2")
+	for _, candidate := range []int64{baseline, other, changed, revised} {
+		if err := d.SaveComparison(context.Background(), baseline, candidate, []EvaluationComparisonRow{{CriterionID: "accuracy", CasesTotal: 1}}); err == nil {
+			t.Errorf("accepted incompatible pair %d/%d", baseline, candidate)
 		}
 	}
 }

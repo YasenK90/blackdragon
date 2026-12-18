@@ -139,6 +139,18 @@ func (s *statusRecorder) Write(b []byte) (int, error) {
 	return s.ResponseWriter.Write(b)
 }
 
+// Flush preserves streaming responses (SSE) through the metrics/request
+// recorders. Without it a handler's http.Flusher type assertion fails and SSE
+// endpoints answer 500 when served through Server.Handler.
+func (s *statusRecorder) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap lets http.ResponseController reach the underlying writer.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 // wrap records the method, route class, status and duration of every request it
 // serves, without changing the response.
 func (h *httpMetrics) wrap(next http.Handler) http.Handler {

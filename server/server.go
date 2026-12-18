@@ -34,6 +34,7 @@ import (
 	"github.com/blackdragon/blackdragon/egress"
 	"github.com/blackdragon/blackdragon/intercept"
 	"github.com/blackdragon/blackdragon/internal/mihomo"
+	"github.com/blackdragon/blackdragon/internal/reportlearning/evaluation"
 	"github.com/blackdragon/blackdragon/internal/tracing"
 	"github.com/blackdragon/blackdragon/llmpool"
 	"github.com/blackdragon/blackdragon/llmrec"
@@ -122,6 +123,19 @@ type Server struct {
 	loginLimit     *loginLimiter  // per-IP attempt limit on POST /api/auth/login
 	pwdLimit       *loginLimiter  // attempt limit on POST /api/auth/change-password (IP + session token)
 	trustedProxies []netip.Prefix // BLACKDRAGON_TRUSTED_PROXIES; see clientIP
+
+	// Phase 8B evaluation workflow seams. A nil reviewer uses the built-in
+	// deterministic report reviewer; the corpus root overrides the default
+	// testdata/reporting (or BLACKDRAGON_REPORT_EVALUATION_CORPUS). Both are
+	// server-owned, never request-controlled.
+	reportingReviewer             evaluation.ReportReviewer
+	reportingEvaluationCorpusRoot string
+	reportingRelease              reportingReleaseResolver
+	// reportingAccountingErrors counts best-effort generation manifest/metric/
+	// snapshot accounting failures for monitoring. It is an independent counter
+	// (never derived from stored rows) so failed accounting stays visible even
+	// when the failed write left nothing behind.
+	reportingAccountingErrors atomic.Int64
 
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
 	// scheduler tick and an HTTP settings change / task creation can't both count
@@ -1041,6 +1055,14 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/report", perm.Authenticated, s.getReport)
 	// Deliverable reports, finding enrichment and evidence (RedDragon ports).
 	s.registerRedDragonRoutes(mux)
+	// Reporting proposals and owner-only approval/rollback (Phase 6).
+	s.registerReportingApprovalRoutes(mux)
+	// Audited administrator workflow for company reporting owners (Phase 8A).
+	s.registerReportingOwnerRoutes(mux)
+	// Owner-started evaluation runs (Phase 8B).
+	s.registerReportingEvaluationRoutes(mux)
+	// Reporting usage monitoring and bounded maintenance preview (Phase 7).
+	s.registerReportingUsageRoutes(mux)
 	// RBAC and platform audit (RedDragon ports).
 	s.handle(mux, "GET /api/rbac/me", perm.Authenticated, s.rbacMe)
 	s.handle(mux, "GET /api/rbac/metadata", perm.Authenticated, s.rbacMetadata)
@@ -1229,7 +1251,7 @@ func (s *Server) handlerFor(mux *apiMux) http.Handler {
 	// no-embed build the webui handler just 404s (run `next dev` separately).
 	// RBAC enforcement sits inside requirePerm: the coarse public/authenticated
 	// valve runs first, then per-user permission checks (RedDragon port).
-	securedAPI := cors(s.requireAuth(s.rbacEnforce(s.requirePerm(mux))))
+	securedAPI := s.withReportingAuditContext(cors(s.requireAuth(s.rbacEnforce(s.requirePerm(mux)))))
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Posture is a live security snapshot. Set no-store before auth so counts
 		// and 401/503 responses cannot be reused from a browser or proxy cache.

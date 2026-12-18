@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Autumn-27/norma/llm"
 	"github.com/blackdragon/blackdragon/agent"
 	"github.com/blackdragon/blackdragon/db"
 	"github.com/blackdragon/blackdragon/intercept"
-	"github.com/Autumn-27/norma/llm"
 )
 
 // Target-gate opt-in flag, pins and decisions over the real mux and the real
@@ -759,8 +759,6 @@ func TestClaimLostEndsGateWait(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancelCause(intercept.WithTaskContext(context.Background(), task.ID, "work#1", nil))
 	defer cancel(nil)
-	stop := startClaimHeartbeat(store, 20*time.Millisecond, "work#1", intent, token, cancel)
-	defer stop()
 
 	scope := task.targetScope(time.Minute)
 	targets := []intercept.TargetRequest{{Host: "app.example.com", Port: 443, ResolvedIPs: []string{"203.0.113.7"}, Resolver: "system", ResolvedAt: time.Now().UTC(), Reason: "no_pin"}}
@@ -792,16 +790,16 @@ func TestClaimLostEndsGateWait(t *testing.T) {
 	case <-time.After(200 * time.Millisecond):
 	}
 
-	// Takeover, as in TestClaimHeartbeatRenewsThenCancelsOnTakeover.
-	var reclaimed int64
-	for attempt := 0; attempt < 200 && reclaimed == 0; attempt++ {
-		if _, err := pg.Exec(`UPDATE exploration_nodes SET last_heartbeat_at = now() - $2 * INTERVAL '1 second' WHERE id=$1`,
-			intent, (db.IntentClaimTTL + time.Second).Seconds()); err != nil {
-			t.Fatal(err)
-		}
-		if reclaimed, err = store.ResetRunningIntents(); err != nil {
-			t.Fatal(err)
-		}
+	// Takeover while the stale worker's heartbeat is stopped, so a slow
+	// database cannot renew the claim between expiry and reset. The stale
+	// worker's next heartbeat then observes the lost claim and cancels the wait.
+	if _, err := pg.Exec(`UPDATE exploration_nodes SET last_heartbeat_at = now() - $2 * INTERVAL '1 second' WHERE id=$1`,
+		intent, (db.IntentClaimTTL + time.Second).Seconds()); err != nil {
+		t.Fatal(err)
+	}
+	reclaimed, err := store.ResetRunningIntents()
+	if err != nil {
+		t.Fatal(err)
 	}
 	if reclaimed != 1 {
 		t.Fatalf("could not take the claim over: reclaimed=%d", reclaimed)
@@ -809,6 +807,8 @@ func TestClaimLostEndsGateWait(t *testing.T) {
 	if other, err := store.ClaimIntentToken(intent, "work#2"); err != nil || other == "" {
 		t.Fatalf("re-claim: token=%q err=%v", other, err)
 	}
+	staleStop := startClaimHeartbeat(store, 20*time.Millisecond, "work#1", intent, token, cancel)
+	defer staleStop()
 
 	var res intercept.TargetResult
 	select {
